@@ -51,12 +51,18 @@ function StudentDetail() {
     }, [studentId])
 
     const handleAuthorize = (programId: number) => {
+        const confirmado = window.confirm('¿Estás seguro que querés APROBAR este programa?')
+        if (!confirmado) return
+
         setPendingPrograms(prev => 
             prev.map(p => p.id === programId ? { ...p, status: 'aprobado' } : p)
         )
     }
 
     const handleReject = (programId: number) => {
+        const confirmado = window.confirm('¿Estás seguro que querés RECHAZAR este programa?')
+        if (!confirmado) return
+
         setPendingPrograms(prev => 
             prev.map(p => p.id === programId ? { ...p, status: 'rechazado' } : p)
         )
