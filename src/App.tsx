@@ -11,6 +11,7 @@ import ProgramList from './pages/program/ProgramList'
 import ProgramAssignments from './pages/program/ProgramAssignments'
 import CreateProgram from './pages/program/CreateProgram'
 import CommissionList from './pages/commission/CommisionList'
+import StudentDetail from './pages/commission/StudentDetail'
 
 function App() {
     return (
@@ -31,6 +32,7 @@ function App() {
 
 
                 <Route path="/commisions" element={<CommissionList />} />
+                <Route path="/commissions/:commissionId/student/:studentId" element={<StudentDetail />} />
 
 
                 <Route path="/programs" element={<ProgramList />} />

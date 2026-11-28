@@ -31,7 +31,6 @@ function CommissionList() {
         load()
     }, [])
 
-    // Filtramos a los estudiantes (por ahora los mostramos a todos en cada comisión)
     const allStudents = persons.filter(p => p.role === 'estudiante')
 
     if (loading) return <p className="library-state">Cargando comisiones...</p>
@@ -59,7 +58,6 @@ function CommissionList() {
                             title={commission.name} 
                             key={commission.id}
                         >
-                            {/* Mostramos info extra de la comisión */}
                             <div className="commission-info mb-3">
                                 <span className="badge bg-light text-dark border me-2">Año {commission.year}</span>
                                 <span className="badge bg-light text-dark border me-2">{commission.turno}</span>

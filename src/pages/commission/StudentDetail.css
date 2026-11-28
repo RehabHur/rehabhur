@@ -1,0 +1,59 @@
+.authorization-list {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.authorization-card {
+    background-color: #ffffff;
+    border: 1px solid #e6eeee;
+    border-radius: 12px;
+    padding: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+    transition: all 0.2s ease;
+}
+
+.authorization-card:hover {
+    border-color: #a7e8c8;
+}
+
+.authorization-info {
+    flex: 1;
+}
+
+.authorization-name {
+    font-size: 16px;
+    font-weight: 700;
+    color: #142238;
+    margin: 0 0 8px 0;
+}
+
+.authorization-meta {
+    font-size: 13px;
+    color: #697985;
+    margin: 0;
+    line-height: 1.5;
+}
+
+.authorization-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .authorization-card {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 16px;
+    }
+    
+    .authorization-actions {
+        width: 100%;
+        justify-content: flex-end;
+    }
+}
