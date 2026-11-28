@@ -14,10 +14,13 @@
     align-items: center;
     box-shadow: 0 2px 8px rgba(0,0,0,0.02);
     transition: all 0.2s ease;
+    cursor: pointer;
 }
 
 .authorization-card:hover {
     border-color: #a7e8c8;
+    box-shadow: 0 4px 12px rgba(22, 132, 94, 0.08);
+    transform: translateY(-2px);
 }
 
 .authorization-info {
