@@ -1,8 +1,14 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import Alert from 'react-bootstrap/Alert'
-import { getStudentById, type StudentProfile } from '../../services/studentService'
+import {
+    assignPatientsToStudent,
+    getStudentById,
+    removePatientsFromStudent,
+    type StudentProfile,
+} from '../../services/studentService'
 import { getProgramsByStudent } from '../../services/programService'
+import { getPatients, type PatientProfile } from '../../services/patientService'
 import { getErrorMessage } from '../../services/http'
 import type { Program, ProgramStatus } from '../../types/program'
 import './StudentDetail.css'
@@ -33,8 +39,12 @@ function StudentDetail() {
 
     const [student, setStudent] = useState<StudentProfile | null>(null)
     const [programs, setPrograms] = useState<Program[]>([])
+    const [patients, setPatients] = useState<PatientProfile[]>([])
+    const [selectedPatientId, setSelectedPatientId] = useState('')
+    const [savingPatient, setSavingPatient] = useState(false)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
+    const [actionError, setActionError] = useState<string | null>(null)
 
     useEffect(() => {
         let cancelled = false
@@ -43,13 +53,15 @@ function StudentDetail() {
             if (!studentId) return
             try {
                 setError(null)
-                const [studentData, programData] = await Promise.all([
+                const [studentData, programData, patientData] = await Promise.all([
                     getStudentById(Number(studentId)),
                     getProgramsByStudent(Number(studentId)),
+                    getPatients(),
                 ])
                 if (cancelled) return
                 setStudent(studentData)
                 setPrograms(programData)
+                setPatients(patientData)
             } catch (error) {
                 if (!cancelled) {
                     setError(getErrorMessage(error, 'No se pudieron cargar las autorizaciones.'))
@@ -64,6 +76,35 @@ function StudentDetail() {
             cancelled = true
         }
     }, [studentId])
+
+    const handleAssignPatient = async () => {
+        if (!studentId || !selectedPatientId) return
+        try {
+            setActionError(null)
+            setSavingPatient(true)
+            const updated = await assignPatientsToStudent(Number(studentId), [Number(selectedPatientId)])
+            setStudent(updated)
+            setSelectedPatientId('')
+        } catch (error) {
+            setActionError(getErrorMessage(error, 'No se pudo asignar el paciente al estudiante.'))
+        } finally {
+            setSavingPatient(false)
+        }
+    }
+
+    const handleRemovePatient = async (patientId: number) => {
+        if (!studentId) return
+        try {
+            setActionError(null)
+            setSavingPatient(true)
+            const updated = await removePatientsFromStudent(Number(studentId), [patientId])
+            setStudent(updated)
+        } catch (error) {
+            setActionError(getErrorMessage(error, 'No se pudo quitar el paciente del estudiante.'))
+        } finally {
+            setSavingPatient(false)
+        }
+    }
 
     if (loading) return <p className="library-state">Cargando autorizaciones...</p>
     if (error) return <section className="exercise-page"><Alert variant="danger">{error}</Alert></section>
@@ -83,6 +124,61 @@ function StudentDetail() {
                     <p className="home-subtitle">Revisá los programas creados por el estudiante para sus pacientes.</p>
                 </div>
             </header>
+
+            {actionError && <Alert variant="danger">{actionError}</Alert>}
+
+            <section className="authorization-card mb-4">
+                <div className="w-100">
+                    <h2 className="authorization-name">Pacientes asignados al estudiante</h2>
+                    <p className="authorization-meta mb-3">
+                        Asigná pacientes a este estudiante. La asignación a cada programa la realiza el estudiante.
+                    </p>
+                    <div className="d-flex flex-wrap gap-2 align-items-center mb-3">
+                        <select
+                            className="form-select"
+                            value={selectedPatientId}
+                            onChange={(event) => setSelectedPatientId(event.target.value)}
+                            disabled={savingPatient}
+                            aria-label="Seleccionar paciente para asignar"
+                            style={{ maxWidth: 420 }}
+                        >
+                            <option value="">Seleccioná un paciente</option>
+                            {patients
+                                .filter((patient) => !student.patients?.some((assigned) => assigned.id === patient.id))
+                                .map((patient) => (
+                                    <option key={patient.id} value={patient.id}>
+                                        {patient.name} {patient.last_name} · DNI {patient.dni}
+                                    </option>
+                                ))}
+                        </select>
+                        <button
+                            type="button"
+                            className="btn btn-success"
+                            onClick={handleAssignPatient}
+                            disabled={!selectedPatientId || savingPatient}
+                        >
+                            Asignar paciente
+                        </button>
+                    </div>
+                    <div className="d-flex flex-wrap gap-2">
+                        {student.patients?.map((patient) => (
+                            <span key={patient.id} className="badge bg-light text-dark border d-inline-flex align-items-center gap-2 p-2">
+                                {patient.name} {patient.last_name}
+                                <button
+                                    type="button"
+                                    className="btn-close"
+                                    aria-label={`Quitar a ${patient.name} ${patient.last_name}`}
+                                    onClick={() => handleRemovePatient(patient.id)}
+                                    disabled={savingPatient}
+                                />
+                            </span>
+                        ))}
+                        {!student.patients?.length && (
+                            <p className="text-muted small mb-0">Todavía no hay pacientes asignados.</p>
+                        )}
+                    </div>
+                </div>
+            </section>
 
             <div className="authorization-list">
                 {programs.length === 0 ? (

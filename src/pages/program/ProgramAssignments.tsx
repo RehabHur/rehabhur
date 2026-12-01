@@ -8,9 +8,11 @@ import './ProgramAssignments.css'
 import { assignPatientToProgram, removePatientFromProgram } from "../../services/programService"
 import { getErrorMessage } from "../../services/http"
 import { Icon } from "../../components/Icon"
+import { useAuth } from "../../context/useAuth"
 
 function ProgramAssignments() {
     const navigate = useNavigate()
+    const { user } = useAuth()
     const { programs, setPrograms, loading: programsLoading, error: programsError } = usePrograms()
 
     const [patients, setPatients] = useState<PatientProfile[]>([])
@@ -50,6 +52,10 @@ function ProgramAssignments() {
         p.last_name.toLowerCase().includes(searchPatient.toLowerCase()) ||
         p.dni.includes(searchPatient) ||
         p.email.toLowerCase().includes(searchPatient.toLowerCase())
+    )
+    const assignablePrograms = programs.filter(program =>
+        program.createdById === user?.id &&
+        (program.status === 'DRAFT' || program.status === 'REJECTED')
     )
 
     const handleSelectPatient = (patient: PatientProfile) => {
@@ -112,7 +118,7 @@ function ProgramAssignments() {
             <header className="home-header mb-4">
                 <div>
                     <h1 className="exercise-title">Asignaciones de programas</h1>
-                    <p className="home-subtitle">Vinculá los programas necesarios a los pacientes correspondientes.</p>
+                    <p className="home-subtitle">Asigná a tus programas los pacientes que el docente vinculó con tu perfil.</p>
                 </div>
             </header>
 
@@ -158,7 +164,11 @@ function ProgramAssignments() {
                                 </div>
                             ))}
                             {filteredPatients.length === 0 && (
-                                <p className="text-muted small">No se encontraron pacientes.</p>
+                                <p className="text-muted small">
+                                    {patients.length === 0
+                                        ? 'No tenés pacientes asignados por un docente.'
+                                        : 'No se encontraron pacientes.'}
+                                </p>
                             )}
                         </div>
 
@@ -171,10 +181,10 @@ function ProgramAssignments() {
 
                     <div className="assignment-card">
                         <h3 className="widget-title mb-3">Programas vigentes</h3>
-                        <p className="text-muted small mb-3">{programs.length} programas activos</p>
+                        <p className="text-muted small mb-3">{assignablePrograms.length} programas disponibles para asignación</p>
 
                         <div className="programs-assign-list">
-                            {programs.map(program => (
+                            {assignablePrograms.map(program => (
                                 <div key={program.id} className="program-assign-item">
                                     <div
                                         className="program-header-row"
@@ -215,6 +225,9 @@ function ProgramAssignments() {
                                     )}
                                 </div>
                             ))}
+                            {assignablePrograms.length === 0 && (
+                                <p className="text-muted small">No tenés programas propios disponibles para asignar pacientes.</p>
+                            )}
                         </div>
                     </div>
                 </div>
