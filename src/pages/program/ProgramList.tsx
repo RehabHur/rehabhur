@@ -1,14 +1,32 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { usePrograms } from '../../context/usePrograms'
+import { useAuth } from '../../context/useAuth'
+import { updateProgramStatus } from '../../services/programService'
 import { getErrorMessage } from '../../services/http'
 import { Icon } from '../../components/Icon'
+import type { ProgramStatus } from '../../types/program'
 import './ProgramList.css'
 
 const ITEMS_PER_PAGE = 6
 
+const statusLabels: Record<ProgramStatus, string> = {
+    DRAFT: 'Borrador',
+    PENDING: 'Pendiente',
+    APPROVED: 'Aprobado',
+    REJECTED: 'Rechazado',
+}
+
+const statusBadges: Record<ProgramStatus, string> = {
+    DRAFT: 'bg-secondary',
+    PENDING: 'bg-warning text-dark',
+    APPROVED: 'bg-success',
+    REJECTED: 'bg-danger',
+}
+
 function ProgramList() {
-    const { programs, loading, error, removeProgram } = usePrograms()
+    const { programs, loading, error, removeProgram, setPrograms } = usePrograms()
+    const { user } = useAuth()
     const navigate = useNavigate()
 
     const [search, setSearch] = useState('')
@@ -33,6 +51,16 @@ function ProgramList() {
         }
     }
 
+    const handleSendToReview = async (id: number) => {
+        try {
+            setActionError(null)
+            const updated = await updateProgramStatus(id, 'PENDING')
+            setPrograms((prev) => prev.map((p) => (p.id === updated.id ? updated : p)))
+        } catch (error) {
+            setActionError(getErrorMessage(error, 'No se pudo enviar el programa a revisión.'))
+        }
+    }
+
     if (loading) return <section className="exercise-page"><p className="library-state">Cargando programas...</p></section>
     if (error) return <section className="exercise-page"><p className="library-state library-state-error">{error}</p></section>
 
@@ -43,7 +71,9 @@ function ProgramList() {
                     <h1 className="exercise-title">Programas</h1>
                     <p className="program-subtitle">Podés crear un nuevo programa, ver los programas creados y/o asignar los mismos a los pacientes</p>
                 </div>
-                <Link to="/programs/new" className="library-new-btn">+ Crear programa</Link>
+                {user?.role !== 'paciente' && (
+                    <Link to="/programs/new" className="library-new-btn">+ Crear programa</Link>
+                )}
             </header>
 
             <div className="library-search mb-4">
@@ -61,28 +91,58 @@ function ProgramList() {
             <div className="program-list">
                 {currentPrograms.map((program) => {
                     const initials = program.createdBy.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()
-                    const formattedDate = new Date(program.date).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' }).replace('.', '')
+                    const formattedDate = new Date(program.date).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).replace('.', '')
+                    const canManage = user?.role === 'admin' || user?.role === 'docente' || program.createdById === user?.id
+                    const canSubmit = canManage && (program.status === 'DRAFT' || program.status === 'REJECTED')
+                    const canEvaluate = program.status === 'PENDING' && (user?.role === 'admin' || user?.role === 'docente')
 
                     return (
                         <div key={program.id} className="program-card">
                             <div className="program-card-content">
                                 <div className="program-avatar">{initials}</div>
                                 <div className="program-info">
-                                    <h3 className="program-name">{program.name}</h3>
+                                    <h3 className="program-name">
+                                        {program.name}{' '}
+                                        <span className={`badge ${statusBadges[program.status]}`}>
+                                            {statusLabels[program.status]}
+                                        </span>
+                                    </h3>
                                     <p className="program-meta">
                                         Creador: {program.createdBy}<br />
                                         Dificultad: {program.difficulty}
+                                        {program.assignedPatients.length > 0 && (
+                                            <>
+                                                <br />
+                                                Pacientes: {program.assignedPatients.map((patient) => patient.patientName).join(', ')}
+                                            </>
+                                        )}
                                     </p>
                                     <p className="program-date">{formattedDate}</p>
                                 </div>
                             </div>
                             <div className="program-actions">
-                                <Link to={`/programs/${program.id}/assign`} className="program-btn-assign">
-                                    + Asignar paciente
-                                </Link>
+                                {canManage && program.status !== 'APPROVED' && (
+                                    <Link to={`/programs/${program.id}/assign`} className="program-btn-assign">
+                                        + Asignar paciente
+                                    </Link>
+                                )}
                                 <div className="program-btns">
-                                    <button type="button" className="library-btn library-btn-edit" onClick={() => navigate(`/programs/${program.id}/edit`)}>Editar</button>
-                                    <button type="button" className="library-btn library-btn-delete" onClick={() => handleDelete(program.id)}>Eliminar</button>
+                                    {canSubmit && (
+                                        <button type="button" className="library-btn library-btn-edit" onClick={() => handleSendToReview(program.id)}>
+                                            Enviar a revisión
+                                        </button>
+                                    )}
+                                    {canEvaluate && (
+                                        <button type="button" className="library-btn library-btn-edit" onClick={() => navigate(`/programs/${program.id}/evaluate`)}>
+                                            Evaluar
+                                        </button>
+                                    )}
+                                    {canManage && (program.status === 'DRAFT' || program.status === 'REJECTED') && (
+                                        <button type="button" className="library-btn library-btn-edit" onClick={() => navigate(`/programs/${program.id}/edit`)}>Editar</button>
+                                    )}
+                                    {canManage && (
+                                        <button type="button" className="library-btn library-btn-delete" onClick={() => handleDelete(program.id)}>Eliminar</button>
+                                    )}
                                 </div>
                             </div>
                         </div>

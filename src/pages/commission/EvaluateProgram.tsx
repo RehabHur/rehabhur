@@ -1,63 +1,89 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { usePersons } from '../../context/usePersons'
+import Alert from 'react-bootstrap/Alert'
+import { getProgramById, updateProgramStatus } from '../../services/programService'
+import { getErrorMessage } from '../../services/http'
+import { usePrograms } from '../../context/usePrograms'
+import type { Program } from '../../types/program'
 import './EvaluateProgram.css'
 
+function formatDate(value: string): string {
+    const date = new Date(value)
+    if (Number.isNaN(date.getTime())) return value
+    return date.toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+}
+
 function EvaluateProgram() {
-    const { programId } = useParams<{ programId: string }>()
+    const { id, programId: legacyProgramId } = useParams<{ id: string, programId: string }>()
+    const programId = id ?? legacyProgramId
     const navigate = useNavigate()
-    const { persons } = usePersons()
+    const { setPrograms } = usePrograms()
 
-    // Mocks de prueba, elimirar cuando se concete con el back
-    const mockProgram = {
-        id: Number(programId),
-        name: 'Rehabilitación lumbar inicial',
-        studentName: 'Matías Mendoza',
-        patientName: 'Carlos Méndez',
-        date: '21/08/2026',
-        exercises: [
-            { id: 1, name: 'Estiramiento Gato-Camello', series: 3, repetitions: 10 },
-            { id: 2, name: 'Puente glúteo isométrico', series: 4, repetitions: 12 },
-            { id: 3, name: 'Puente con Banda Elástica', series: 2, repetitions: 15 },
-            { id: 4, name: 'Plancha isométrica modificada', series: 3, repetitions: 8 },
-            { id: 5, name: 'Flexión de pierna al pecho', series: 1, repetitions: 10 },
-        ]
-    }
+    const [program, setProgram] = useState<Program | null>(null)
+    const [loading, setLoading] = useState(true)
+    const [error, setError] = useState<string | null>(null)
+    const [submitting, setSubmitting] = useState(false)
 
-    const handleApprove = () => {
-        if (window.confirm('¿Estás seguro que querés APROBAR este programa?')) {
-            const savedState = localStorage.getItem('authorizationStatuses')
-            if (savedState) {
-                const parsed = JSON.parse(savedState)
-                const updated = parsed.map((p: any) => p.id === Number(programId) ? { ...p, status: 'aprobado' } : p)
-                localStorage.setItem('authorizationStatuses', JSON.stringify(updated))
+    useEffect(() => {
+        let cancelled = false
+
+        async function load() {
+            try {
+                setError(null)
+                const data = await getProgramById(Number(programId))
+                if (!cancelled) setProgram(data)
+            } catch (error) {
+                if (!cancelled) {
+                    setError(getErrorMessage(error, 'No se pudo cargar el programa.'))
+                }
+            } finally {
+                if (!cancelled) setLoading(false)
             }
+        }
+        load()
 
-            alert('Programa aprobado')
+        return () => {
+            cancelled = true
+        }
+    }, [programId])
+
+    const handleStatusChange = async (status: 'APPROVED' | 'REJECTED') => {
+        if (!program) return
+
+        const action = status === 'APPROVED' ? 'aprobar' : 'rechazar'
+        if (!window.confirm(`¿Estás seguro que querés ${action} este programa?`)) return
+
+        try {
+            setSubmitting(true)
+            setError(null)
+            const updated = await updateProgramStatus(program.id, status)
+            setPrograms((prev) => prev.map((item) => (item.id === updated.id ? updated : item)))
+            alert(status === 'APPROVED' ? 'Programa aprobado' : 'Programa rechazado')
             navigate(-1)
+        } catch (error) {
+            setError(getErrorMessage(error, `No se pudo ${action} el programa.`))
+        } finally {
+            setSubmitting(false)
         }
     }
 
-    const handleReject = () => {
-        if (window.confirm('¿Estás seguro que querés RECHAZAR este programa?')) {
-            const savedState = localStorage.getItem('authorizationStatuses')
-            if (savedState) {
-                const parsed = JSON.parse(savedState)
-                const updated = parsed.map((p: any) => p.id === Number(programId) ? { ...p, status: 'rechazado' } : p)
-                localStorage.setItem('authorizationStatuses', JSON.stringify(updated))
-            }
-
-            alert('Programa rechazado')
-            navigate(-1)
-        }
+    if (loading) return <p className="library-state">Cargando programa...</p>
+    if (!program) {
+        return (
+            <section className="exercise-page">
+                <Alert variant="danger">{error ?? 'No se encontró el programa.'}</Alert>
+            </section>
+        )
     }
+
+    const isPending = program.status === 'PENDING'
 
     return (
         <section className="exercise-page">
             <header className="home-header mb-4">
                 <div>
-                    <button 
-                        className="btn btn-link text-decoration-none p-0 mb-2 text-success" 
+                    <button
+                        className="btn btn-link text-decoration-none p-0 mb-2 text-success"
                         onClick={() => navigate(-1)}
                     >
                         ← Volver a autorizaciones
@@ -67,22 +93,34 @@ function EvaluateProgram() {
                 </div>
             </header>
 
+            {error && <Alert variant="danger">{error}</Alert>}
+
             <div className="evaluate-card">
                 <div className="evaluate-header">
-                    <h2 className="evaluate-title">{mockProgram.name}</h2>
-                    
+                    <h2 className="evaluate-title">{program.name}</h2>
+
                     <div className="evaluate-info-grid">
                         <div className="evaluate-info-item">
                             <span className="info-label">Estudiante</span>
-                            <span className="info-value">{mockProgram.studentName}</span>
+                            <span className="info-value">
+                                {program.student ? `${program.student.name} ${program.student.last_name}` : 'Sin asignar'}
+                            </span>
                         </div>
                         <div className="evaluate-info-item">
                             <span className="info-label">Paciente</span>
-                            <span className="info-value">{mockProgram.patientName}</span>
+                            <span className="info-value">
+                                {program.assignedPatients.length > 0
+                                    ? program.assignedPatients.map((patient) => patient.patientName).join(', ')
+                                    : 'Sin asignar'}
+                            </span>
                         </div>
                         <div className="evaluate-info-item">
                             <span className="info-label">Fecha de creación</span>
-                            <span className="info-value">{mockProgram.date}</span>
+                            <span className="info-value">{formatDate(program.date)}</span>
+                        </div>
+                        <div className="evaluate-info-item">
+                            <span className="info-label">Dificultad</span>
+                            <span className="info-value">{program.difficulty}</span>
                         </div>
                     </div>
                 </div>
@@ -90,26 +128,43 @@ function EvaluateProgram() {
                 <div className="evaluate-exercises">
                     <h3 className="evaluate-subtitle">Ejercicios</h3>
                     <div className="exercise-list">
-                        {mockProgram.exercises.map((ex) => (
+                        {program.exercises.map((ex) => (
                             <div key={ex.id} className="exercise-row">
                                 <span className="exercise-name">{ex.name}</span>
                                 <span className="exercise-details">{ex.series} series · {ex.repetitions} repeticiones</span>
                             </div>
                         ))}
+                        {program.exercises.length === 0 && (
+                            <p className="text-muted">El programa no tiene ejercicios cargados.</p>
+                        )}
                     </div>
                 </div>
 
-                <div className="evaluate-actions">
-                    <button className="btn btn-outline-danger" onClick={handleReject}>
-                        Rechazar programa
-                    </button>
-                    <button className="btn btn-success" onClick={handleApprove}>
-                        Aprobar programa
-                    </button>
-                </div>
+                {isPending ? (
+                    <div className="evaluate-actions">
+                        <button
+                            className="btn btn-outline-danger"
+                            onClick={() => handleStatusChange('REJECTED')}
+                            disabled={submitting}
+                        >
+                            Rechazar programa
+                        </button>
+                        <button
+                            className="btn btn-success"
+                            onClick={() => handleStatusChange('APPROVED')}
+                            disabled={submitting}
+                        >
+                            Aprobar programa
+                        </button>
+                    </div>
+                ) : (
+                    <Alert variant="info" className="mb-0">
+                        Este programa ya fue evaluado. Estado actual: {program.status}.
+                    </Alert>
+                )}
             </div>
         </section>
     )
 }
 
-export default EvaluateProgram;
+export default EvaluateProgram

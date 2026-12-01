@@ -1,102 +1,106 @@
-# RehabHur — Frontend
+# RehabHur
 
-Aplicación web de telerehabilitación construida con React 19, TypeScript y Vite.
-Consume la API REST de `rehabhur-api`.
+Sistema de telerehabilitación con dos aplicaciones:
+
+- `rehabhur/`: frontend React + Vite + TypeScript.
+- `rehabhur-api/`: API REST Express 5 + Prisma 7 + PostgreSQL.
 
 ## Requisitos
 
-- Node.js 20 o superior
-- npm
-- La API de RehabHur corriendo (por defecto en `http://localhost:3000`)
+- Node.js 20 o superior.
+- PostgreSQL 14 o superior.
+- npm.
 
-## Desarrollo
+## Puesta en marcha local
 
-```sh
-npm install
+### 1. Base de datos
+
+Crear la base (por ejemplo `rehabhur_dev`) y configurar `rehabhur-api/.env` a partir de `.env.example`.
+
+```sql
+CREATE DATABASE rehabhur_dev;
+```
+
+### 2. API
+
+```powershell
+cd rehabhur-api
+npm ci
+# completar .env con DATABASE_URL, JWT_SECRET y CORS_ORIGIN
+npm run db:migrate
+npm run db:seed        # datos de demostración (borra y recrea)
 npm run dev
 ```
 
-Vite publica la aplicación en `http://localhost:5173`.
+La API queda en `http://localhost:3000` y el health check en `/health`.
 
-## Conexión con la API
+Usuarios de demostración del seed (contraseña `Password123`):
 
-La URL base se configura con la variable de entorno `VITE_API_URL`. Si no se
-define, se usa `http://localhost:3000/api/v1`.
+| Rol | Email |
+| --- | --- |
+| Admin | admin@rehabhur.com |
+| Docente | docente@rehabhur.com |
+| Estudiante | estudiante@rehabhur.com |
+| Paciente | paciente@rehabhur.com |
 
-```sh
-cp .env.example .env
+### 3. Frontend
+
+```powershell
+cd rehabhur
+npm ci
+# .env: VITE_API_URL=http://localhost:3000/api/v1
+npm run dev
 ```
 
-La API debe permitir el origen del frontend en CORS y aceptar credenciales para
-que funcione la renovación de sesión.
+El frontend queda en `http://localhost:5173`.
 
-## Scripts
+## Roles y permisos
 
-- `npm run dev`: servidor de desarrollo con HMR.
-- `npm run build`: verificación de tipos y build de producción.
-- `npm run lint`: análisis con ESLint.
-- `npm run preview`: vista previa del build.
+- **admin**: gestiona personas, comisiones, ejercicios y programas.
+- **docente**: evalúa programas y consulta comisiones/personas.
+- **estudiante**: crea programas para sus pacientes y los envía a revisión.
+- **paciente**: solo ve los programas aprobados que tiene asignados.
 
-## Módulos conectados
+Los programas pasan por los estados `DRAFT → PENDING → APPROVED/REJECTED`.
 
-- **Autenticación**: inicio de sesión con `/api/v1/auth/signin`; el access token
-  se envía en las solicitudes y se renueva con la cookie del backend.
-- **Ejercicios**: listado, búsqueda, creación, edición y eliminación contra
-  `/api/v1/exercises`.
-- **Opciones del formulario**: regiones corporales, tipos de movimiento y
-  materiales desde `/api/v1/options`.
-- **Personas**: listado por rol, creación, edición y eliminación contra
-  `/api/v1/persons`.
-- El frontend carga todos los resultados de personas y ejercicios usando la
-  paginación de la API.
-- **Programas**: la API actual no publica `/api/v1/programs`; el frontend ya no
-  usa datos de demostración y muestra el error del backend hasta que exista ese
-  módulo.
+## Scripts útiles
 
-La persistencia depende de la configuración de base de datos del backend.
+```powershell
+# API
+npm run typecheck
+npm run build
+npm test
+npm run db:migrate
+npm run db:seed
+npm run db:bootstrap   # no destructivo: crea admin/ejercicios/comisiones si faltan
 
-## Despliegue en Vercel
-
-El archivo `vercel.json` configura el build de Vite y redirige las rutas del
-frontend a `index.html`, necesario para que funcionen rutas como `/persons` al
-recargar la página.
-
-1. Importá el repositorio en Vercel. El proyecto detecta Vite; el build usa
-   `npm run build` y publica `dist`.
-2. En **Settings → Environment Variables**, definí `VITE_API_URL` para
-   Production y Preview con la URL pública del backend, incluyendo `/api/v1`
-   (por ejemplo, `https://api.ejemplo.com/api/v1`).
-3. En el backend, agregá los orígenes exactos que uses (producción y previews)
-   a `CORS_ORIGIN`, separados por comas, y habilitá credenciales. No uses `*`
-   con credenciales. Para cookies de sesión entre dominios distintos,
-   configurá `COOKIE_SAME_SITE=none` y `COOKIE_SECURE=true`.
-4. Volvé a desplegar después de cambiar `VITE_API_URL`; Vite incorpora ese valor
-   durante el build. No uses `localhost` en las variables de Vercel.
-
-El entorno local sigue usando `http://localhost:3000/api/v1` como valor
-predeterminado.
-
-## Docker
-
-Antes de empezar:
-
-- Tener Docker Desktop abierto.
-- Tener la API corriendo en `http://localhost:3000`.
-
-Crear la imagen:
-
-```sh
-docker build --build-arg VITE_API_URL=http://localhost:3000/api/v1 -t rehabhur-front .
+# Frontend
+npm run typecheck
+npm run build
+npm run lint
 ```
 
-Correr el contenedor:
+## Despliegue
 
-```sh
-docker run -d --name rehabhur-front -p 8080:80 rehabhur-front
+El repositorio incluye `render.yaml` (API + PostgreSQL) y `rehabhur/vercel.json` (frontend).
+
+### API en Render
+
+1. Crear el Blueprint desde `render.yaml`.
+2. Completar `CORS_ORIGIN` con la URL del frontend de Vercel.
+3. El build aplica migraciones automáticamente (`prisma migrate deploy`).
+4. Para crear el primer administrador en una base nueva, ejecutar una vez en la Shell de Render:
+
+```bash
+npm run db:bootstrap
 ```
 
-Con `docker ps` se puede ver si está corriendo. La aplicación queda en
-`http://localhost:8080`.
+Variables importantes en producción: `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN`, `COOKIE_SAME_SITE=none`, `COOKIE_SECURE=true`.
 
+### Frontend en Vercel
 
+1. Importar el repositorio y elegir `rehabhur` como *Root Directory*.
+2. Definir `VITE_API_URL=https://<servicio-api>.onrender.com/api/v1`.
+3. Desplegar. `vercel.json` ya configura el fallback SPA.
 
+> Las cookies de refresh viajan entre sitios distintos, por eso producción usa `SameSite=None; Secure`. Si el navegador bloquea cookies de terceros, iniciar sesión desde el dominio de la API o habilitar cookies de terceros para el sitio.

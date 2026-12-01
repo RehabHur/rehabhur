@@ -8,25 +8,40 @@ import {
 } from '../services/programService'
 import { ProgramContext } from './programContextValue'
 import { getErrorMessage } from '../services/http'
+import { useAuth } from './useAuth'
 
 export function ProgramProvider({ children }: { children: ReactNode }) {
+    const { user } = useAuth()
     const [programs, setPrograms] = useState<Program[]>([])
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
 
     useEffect(() => {
+        if (!user) return
+
+        let cancelled = false
+
         async function load() {
             try {
                 const data = await getPrograms()
-                setPrograms(data)
+                if (!cancelled) {
+                    setPrograms(data)
+                    setError(null)
+                }
             } catch (error) {
-                setError(getErrorMessage(error, 'No se pudieron cargar los programas.'))
+                if (!cancelled) {
+                    setError(getErrorMessage(error, 'No se pudieron cargar los programas.'))
+                }
             } finally {
-                setLoading(false)
+                if (!cancelled) setLoading(false)
             }
         }
         load()
-    }, [])
+
+        return () => {
+            cancelled = true
+        }
+    }, [user])
 
     const addProgram = async (program: ProgramInput, exercises: ProgramExercise[]) => {
         const created = await createProgram(program, exercises)

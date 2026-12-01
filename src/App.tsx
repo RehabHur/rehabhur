@@ -41,6 +41,7 @@ function App() {
                 <Route path="/programs/new" element={<CreateProgram />} />
                 <Route path="/programs/:id/edit" element={<CreateProgram />} />
                 <Route path="/programs/:id/assign" element={<ProgramAssignments />} />
+                <Route path="/programs/:id/evaluate" element={<EvaluateProgram />} />
 
 
                 <Route path="*" element={<NotFound />} />

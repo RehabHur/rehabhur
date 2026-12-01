@@ -8,33 +8,48 @@ import {
 } from '../services/personService'
 import { PersonContext } from './personContextValue'
 import { getErrorMessage } from '../services/http'
+import { useAuth } from './useAuth'
 
 export function PersonProvider({ children }: { children: ReactNode }) {
+    const { user } = useAuth()
     const [persons, setPersons] = useState<Person[]>([])
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
 
     useEffect(() => {
+        if (!user) return
+
+        let cancelled = false
+
         async function load() {
             try {
                 const data = await getPersons()
-                setPersons(data)
+                if (!cancelled) {
+                    setPersons(data)
+                    setError(null)
+                }
             } catch (error) {
-                setError(getErrorMessage(error, 'No se pudieron cargar las personas.'))
+                if (!cancelled) {
+                    setError(getErrorMessage(error, 'No se pudieron cargar las personas.'))
+                }
             } finally {
-                setLoading(false)
+                if (!cancelled) setLoading(false)
             }
         }
         load()
-    }, [])
+
+        return () => {
+            cancelled = true
+        }
+    }, [user])
 
     const addPerson = async (person: PersonInput) => {
         const created = await createPerson(person)
         setPersons((prev) => [...prev, created])
     }
 
-    const updatePerson = async (person: Person) => {
-        const updated = await updatePersonService(person)
+    const updatePerson = async (person: Person, password?: string) => {
+        const updated = await updatePersonService(person, password)
         setPersons((prev) => prev.map((p) => (p.id === updated.id ? updated : p)))
     }
 
