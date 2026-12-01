@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useExercises } from '../../context/useExercises'
+import { useAuth } from '../../context/useAuth'
 import type { Exercise } from '../../types/exercise'
 import { getErrorMessage } from '../../services/http'
 import { getEmbedUrl, getThumbnailUrl } from '../../utils/youtube'
@@ -12,6 +13,7 @@ const ITEMS_PER_PAGE = 8
 
 function ExerciseList() {
     const { exercises, loading, error, removeExercise } = useExercises()
+    const { user } = useAuth()
     const navigate = useNavigate()
 
     const [selected, setSelected] = useState<Exercise | null>(null)
@@ -63,7 +65,9 @@ function ExerciseList() {
         <section className="exercise-page">
             <header className="library-header">
                 <h1 className="exercise-title library-title">Biblioteca de ejercicios</h1>
-                <Link to="/exercises/new" className="library-new-btn">+ Nuevo ejercicio</Link>
+                {user?.role === 'admin' && (
+                    <Link to="/exercises/new" className="library-new-btn">+ Nuevo ejercicio</Link>
+                )}
             </header>
 
             <div className="library-search">
@@ -102,10 +106,12 @@ function ExerciseList() {
                                     </p>
                                 </div>
 
-                                <div className="library-item-actions">
-                                    <button type="button" className="library-btn library-btn-edit" onClick={(e) => handleEdit(exercise.id, e)}>Editar</button>
-                                    <button type="button" className="library-btn library-btn-delete" onClick={(e) => handleDelete(exercise.id, e)}>Eliminar</button>
-                                </div>
+                                {user?.role === 'admin' && (
+                                    <div className="library-item-actions">
+                                        <button type="button" className="library-btn library-btn-edit" onClick={(e) => handleEdit(exercise.id, e)}>Editar</button>
+                                        <button type="button" className="library-btn library-btn-delete" onClick={(e) => handleDelete(exercise.id, e)}>Eliminar</button>
+                                    </div>
+                                )}
                             </li>
                         ))}
                         {currentExercises.length === 0 && <li className="library-empty">No se encontraron ejercicios.</li>}

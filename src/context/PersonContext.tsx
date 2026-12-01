@@ -18,6 +18,7 @@ export function PersonProvider({ children }: { children: ReactNode }) {
 
     useEffect(() => {
         if (!user) return
+        if (user.role !== 'admin') return
 
         let cancelled = false
 

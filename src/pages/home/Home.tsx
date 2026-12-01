@@ -14,9 +14,9 @@ function Home() {
     const { persons, loading: personsLoading, error: personsError } = usePersons()
     const { programs, loading: programsLoading, error: programsError } = usePrograms()
 
-    const isStaff = user?.role === 'admin' || user?.role === 'docente'
+    const isAdmin = user?.role === 'admin'
     const displayedExercises = exercises.slice(0, 2)
-    const displayedPersons = isStaff ? persons.slice(0, 2) : []
+    const displayedPersons = isAdmin ? persons.slice(0, 2) : []
     const totalPacientes = persons.filter(p => p.role === 'paciente').length
 
     const countLabel = (loading: boolean, error: string | null, count: number) =>
@@ -35,7 +35,7 @@ function Home() {
             </header>
 
             <div className="home-kpi-grid">
-                {isStaff && (
+                {isAdmin && (
                     <div className="kpi-card">
                         <div>
                             <p className="kpi-title">Personas registradas</p>
@@ -48,7 +48,7 @@ function Home() {
                     </div>
                 )}
 
-                {isStaff && (
+                {isAdmin && (
                     <div className="kpi-card">
                         <div>
                             <p className="kpi-title">Pacientes registrados</p>

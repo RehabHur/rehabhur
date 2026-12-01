@@ -69,7 +69,7 @@ function ProgramList() {
             <header className="program-header">
                 <div>
                     <h1 className="exercise-title">Programas</h1>
-                    <p className="program-subtitle">Podés crear un nuevo programa, ver los programas creados y/o asignar los mismos a los pacientes</p>
+                    <p className="program-subtitle">Creá y gestioná tus programas; como estudiante, asigná los pacientes que te autorizó el docente.</p>
                 </div>
                 {user?.role !== 'paciente' && (
                     <Link to="/programs/new" className="library-new-btn">+ Crear programa</Link>
@@ -92,7 +92,10 @@ function ProgramList() {
                 {currentPrograms.map((program) => {
                     const initials = program.createdBy.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()
                     const formattedDate = new Date(program.date).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).replace('.', '')
-                    const canManage = user?.role === 'admin' || user?.role === 'docente' || program.createdById === user?.id
+                    const isOwner = program.createdById === user?.id
+                    const canManage = user?.role === 'admin' || isOwner
+                    const canAssignPatient = user?.role === 'estudiante' && isOwner &&
+                        (program.status === 'DRAFT' || program.status === 'REJECTED')
                     const canSubmit = canManage && (program.status === 'DRAFT' || program.status === 'REJECTED')
                     const canEvaluate = program.status === 'PENDING' && (user?.role === 'admin' || user?.role === 'docente')
 
@@ -121,7 +124,7 @@ function ProgramList() {
                                 </div>
                             </div>
                             <div className="program-actions">
-                                {canManage && program.status !== 'APPROVED' && (
+                                {canAssignPatient && (
                                     <Link to={`/programs/${program.id}/assign`} className="program-btn-assign">
                                         + Asignar paciente
                                     </Link>
