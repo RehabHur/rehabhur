@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { usePersons } from '../../context/usePersons'
-//import { getPendingAuthorizationsByStudent } from '../../services/commissionService'
+import { getProgramsByStudent } from '../../services/programService'
+import type { Program } from '../../types/program'
 import './StudentDetail.css'
 
 function StudentDetail() {
@@ -11,43 +12,18 @@ function StudentDetail() {
     
     const student = persons.find(p => p.id === Number(studentId))
 
-    const [pendingPrograms, setPendingPrograms] = useState<any[]>([])
+    const [pendingPrograms, setPendingPrograms] = useState<Program[]>([])
     const [loading, setLoading] = useState(true)
-
+    const [error, setError] = useState<string | null>(null)
 
     useEffect(() => {
         async function load() {
             try {
-                // TODO: Descomentar cuando este crado el endpoint en el back y eliminar el bloque del localStorage
-                // const data = await getPendingAuthorizationsByStudent(Number(studentId))
-                // setPendingPrograms(data)
-
-                const savedState = localStorage.getItem('authorizationStatuses')
-                if (savedState) {
-                    setPendingPrograms(JSON.parse(savedState))
-                } else {
-                    // Mocks de prueba, eliminar cuando se conecte con el back
-                    const mockData = [
-                        {
-                            id: 1,
-                            name: 'Rehabilitación lumbar inicial',
-                            patientName: 'Carlos Méndez',
-                            date: 'Hoy, 10:30',
-                            status: 'pendiente'
-                        },
-                        {
-                            id: 2,
-                            name: 'Movilidad de hombro',
-                            patientName: 'Martina Rodríguez',
-                            date: 'Ayer, 16:45',
-                            status: 'pendiente'
-                        }
-                    ]
-                    setPendingPrograms(mockData)
-                    localStorage.setItem('authorizationStatuses', JSON.stringify(mockData))
-                }
+                const data = await getProgramsByStudent(Number(studentId), 'PENDING')
+                setPendingPrograms(data)
             } catch (error) {
                 console.error('Error al cargar autorizaciones', error)
+                setError('No se pudieron cargar los programas del estudiante.')
             } finally {
                 setLoading(false)
             }
@@ -57,6 +33,7 @@ function StudentDetail() {
 
     if (!student) return <p className="text-muted mt-4">Estudiante no encontrado.</p>
     if (loading) return <p className="library-state">Cargando autorizaciones...</p>
+    if (error) return <p className="library-state library-state-error">{error}</p>
 
     return (
         <section className="exercise-page">
@@ -79,28 +56,28 @@ function StudentDetail() {
                 ) : (
                     pendingPrograms.map((program) => {
                         let badgeClass = 'bg-warning text-dark';
-                        if (program.status === 'aprobado') badgeClass = 'bg-success';
-                        if (program.status === 'rechazado') badgeClass = 'bg-danger';
+                        if (program.status === 'APPROVED') badgeClass = 'bg-success';
+                        if (program.status === 'REJECTED') badgeClass = 'bg-danger';
 
                         return (
                             <div 
                                 key={program.id} 
                                 className="authorization-card"
-                                onClick={() => navigate(`/commissions/${commissionId}/student/${studentId}/evaluate/${program.id}`)}
+                                onClick={() => navigate(`/commisions/${commissionId}/student/${studentId}/evaluate/${program.id}`)}
                             >
                                 <div className="authorization-info">
                                     <h3 className="authorization-name">
                                         {program.name}
                                     </h3>
                                     <p className="authorization-meta">
-                                        <strong>Paciente:</strong> {program.patientName} <br />
-                                        <strong>Fecha de creación:</strong> {program.date}
+                                        <strong>Paciente ID:</strong> {program.patientId} <br />
+                                        <strong>Fecha de creación:</strong> {program.createdAt ? new Date(program.createdAt).toLocaleDateString('es-AR') : '—'}
                                     </p>
                                 </div>
                                 
                                 <div className="authorization-actions">
                                     <span className={`badge ${badgeClass} px-3 py-2`}>
-                                        {program.status.toUpperCase()}
+                                        {program.status}
                                     </span>
                                 </div>
                             </div>

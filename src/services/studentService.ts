@@ -21,6 +21,7 @@ export async function getStudents(): Promise<Person[]> {
         email: s.email,
         dni: s.dni,
         nationality: 'Argentina', // Asigno nacionalidad porque persona requiere eso
-        role: 'estudiante' // Asigno el rol para que la app lo reconozca
+        role: 'estudiante', // Asigno el rol para que la app lo reconozca
+        commissionId: s.commissionId
     }))
 }

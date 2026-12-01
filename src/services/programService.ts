@@ -54,3 +54,19 @@ export async function deleteProgram(id: number): Promise<void> {
     })
     await readJson<void>(response, 'No se pudo eliminar el programa')
 }
+
+export async function getProgramsByStudent(studentId: number, status?: string): Promise<Program[]> {
+    let url = `${BASE_URL}/programs?studentId=${studentId}`
+    if (status) url += `&status=${status}`
+    
+    return fetchAllPages<Program>(url, 'No se pudieron obtener los programas del estudiante')
+}
+
+export async function updateProgramStatus(programId: number, status: 'APPROVED' | 'REJECTED', teacherId: number): Promise<Program> {
+    const response = await apiFetch(`${BASE_URL}/programs/${programId}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status, teacherId }),
+    })
+    return readJson<Program>(response, 'No se pudo actualizar el estado del programa')
+}

@@ -2,26 +2,31 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Tab from 'react-bootstrap/Tab'
 import Tabs from 'react-bootstrap/Tabs'
-import { usePersons } from '../../context/usePersons'
 import { getCommissions } from '../../services/commissionService'
 import type { Commission } from '../../types/commision'
 import './CommissionList.css'
+import type { Person } from '../../types/person'
+import { getStudents } from '../../services/studentService'
 
 function CommissionList() {
     const navigate = useNavigate()
-    const { persons } = usePersons()
     
-    
+
     const [commissions, setCommissions] = useState<Commission[]>([])
     const [loading, setLoading] = useState(true)
     const [activeTab, setActiveTab] = useState<string>('')
+    const [students, setStudents] = useState<Person[]>([])
 
     useEffect(() => {
         async function load() {
             try {
-                const data = await getCommissions()
-                setCommissions(data)
-                if (data.length > 0) setActiveTab(data[0].id.toString())
+                const [commissionsData, studentsData] = await Promise.all([
+                    getCommissions(),
+                    getStudents()
+                ])
+                setCommissions(commissionsData)
+                setStudents(studentsData)
+                if (commissionsData.length > 0) setActiveTab(commissionsData[0].id.toString())
             } catch (error) {
                 console.error('Error al cargar comisiones', error)
             } finally {
@@ -30,8 +35,6 @@ function CommissionList() {
         }
         load()
     }, [])
-
-    const allStudents = persons.filter(p => p.role === 'estudiante')
 
     if (loading) return <p className="library-state">Cargando comisiones...</p>
 
@@ -65,7 +68,7 @@ function CommissionList() {
                             </div>
 
                             <div className="commission-students-grid mt-4">
-                                {allStudents.map((student) => (
+                                {students.filter(s => s.commissionId === commission.id).map((student) => (
                                     <div 
                                         key={student.id} 
                                         className="student-card"
@@ -84,7 +87,7 @@ function CommissionList() {
                                         </div>
                                     </div>
                                 ))}
-                                {allStudents.length === 0 && (
+                                {students.filter(s => s.commissionId === commission.id).length === 0 && (
                                     <p className="text-muted">No hay estudiantes en la base de datos.</p>
                                 )}
                             </div>

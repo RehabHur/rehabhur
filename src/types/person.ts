@@ -9,6 +9,7 @@ export type Person = {
     email: string
     nationality: string
     role: Role
+    commissionId?: number | null
 }
 
 export type PersonInput = Omit<Person, 'id'>
