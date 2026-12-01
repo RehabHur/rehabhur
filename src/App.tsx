@@ -10,6 +10,9 @@ import ProtectedRoute from './components/ProtectedRoute'
 import ProgramList from './pages/program/ProgramList'
 import ProgramAssignments from './pages/program/ProgramAssignments'
 import CreateProgram from './pages/program/CreateProgram'
+import CommissionList from './pages/commission/CommisionList'
+import StudentDetail from './pages/commission/StudentDetail'
+import EvaluateProgram from './pages/commission/EvaluateProgram'
 
 function App() {
     return (
@@ -29,10 +32,16 @@ function App() {
                 <Route path="/persons/:id/edit" element={<CreatePerson />} />
 
 
+                <Route path="/commisions" element={<CommissionList />} />
+                <Route path="/commissions/:commissionId/student/:studentId" element={<StudentDetail />} />
+                <Route path="/commissions/:commissionId/student/:studentId/evaluate/:programId" element={<EvaluateProgram />} />
+
+
                 <Route path="/programs" element={<ProgramList />} />
                 <Route path="/programs/new" element={<CreateProgram />} />
                 <Route path="/programs/:id/edit" element={<CreateProgram />} />
                 <Route path="/programs/:id/assign" element={<ProgramAssignments />} />
+
 
                 <Route path="*" element={<NotFound />} />
             </Route>
