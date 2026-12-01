@@ -1,10 +1,9 @@
 import { BASE_URL } from "../api";
 import type { PatientAssignment, Program, ProgramExercise, ProgramInput } from "../types/program";
-import { apiFetch, readJson } from "./http";
+import { apiFetch, fetchAllPages, readJson } from "./http";
 
 export async function getPrograms(): Promise<Program[]> {
-    const response = await apiFetch(`${BASE_URL}/programs`)
-    return readJson<Program[]>(response, 'No se pudieron obtener los programas')
+    return fetchAllPages<Program>(`${BASE_URL}/programs`, 'No se pudieron obtener los programas')
 }
 
 export async function assignPatientToProgram(programId: number, patient: PatientAssignment): Promise<Program> {
