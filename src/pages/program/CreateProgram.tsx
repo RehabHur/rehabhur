@@ -22,18 +22,28 @@ import './CreateProgram.css'
 
 const DIFFICULTIES: Difficulty[] = ['Liviano', 'Moderado', 'Intenso']
 
-type ProgramFormState = Omit<Program, 'difficulty'> & { difficulty: Difficulty | '' }
+type ProgramFormState = {
+    id: number
+    name: string
+    difficulty: Difficulty | ''
+    date: string
+    exercises: ProgramExercise[]
+    assignedPatients: Program['assignedPatients']
+}
 
-function createEmptyProgram(user: AuthUser | null): ProgramFormState {
+function createEmptyProgram(): ProgramFormState {
     return {
         id: 0,
         name: '',
         difficulty: '',
-        createdBy: user ? `${user.firstName} ${user.lastName}` : '',
         date: getTodayIso(),
         exercises: [],
         assignedPatients: [],
     }
+}
+
+function creatorName(user: AuthUser | null): string {
+    return user ? `${user.firstName} ${user.lastName}` : '—'
 }
 
 type ProgramFormProps = {
@@ -47,7 +57,7 @@ function ProgramForm({ isEditing, existingProgram }: ProgramFormProps) {
     const { addProgram, updateProgram } = usePrograms()
     const { exercises, loading: exercisesLoading, error: exercisesError } = useExercises()
 
-    const [program, setProgram] = useState<ProgramFormState>(existingProgram ?? createEmptyProgram(user))
+    const [program, setProgram] = useState<ProgramFormState>(existingProgram ?? createEmptyProgram())
     const [formValidated, setFormValidated] = useState(false)
     const [submitError, setSubmitError] = useState<string | null>(null)
 
@@ -118,7 +128,6 @@ function ProgramForm({ isEditing, existingProgram }: ProgramFormProps) {
         const input: ProgramInput = {
             name: program.name.trim(),
             difficulty: program.difficulty,
-            createdBy: program.createdBy,
             date: program.date,
         }
 
@@ -127,10 +136,9 @@ function ProgramForm({ isEditing, existingProgram }: ProgramFormProps) {
 
             if (isEditing && existingProgram) {
                 await updateProgram({
+                    ...existingProgram,
                     ...input,
-                    id: existingProgram.id,
                     exercises: program.exercises,
-                    assignedPatients: program.assignedPatients,
                 })
             } else {
                 await addProgram(input, program.exercises)
@@ -189,7 +197,7 @@ function ProgramForm({ isEditing, existingProgram }: ProgramFormProps) {
                                 <Col md={4}>
                                     <div className="mb-4">
                                         <p className="form-label fw-semibold">Creado por</p>
-                                        <div className="program-info-box">{program.createdBy || '—'}</div>
+                                        <div className="program-info-box">{creatorName(user)}</div>
                                     </div>
                                 </Col>
 

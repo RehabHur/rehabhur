@@ -32,6 +32,7 @@ function PersonForm({ isEditing, existingPerson }: PersonFormProps) {
     const { addPerson, updatePerson } = usePersons()
 
     const [person, setPerson] = useState<Person>(existingPerson ?? initialPerson)
+    const [password, setPassword] = useState('')
     const [formValidated, setFormValidated] = useState(false)
     const [submitError, setSubmitError] = useState<string | null>(null)
     const [submitting, setSubmitting] = useState(false)
@@ -51,7 +52,7 @@ function PersonForm({ isEditing, existingPerson }: PersonFormProps) {
             setSubmitting(true)
 
             if (isEditing && existingPerson) {
-                await updatePerson({ ...person, id: existingPerson.id })
+                await updatePerson({ ...person, id: existingPerson.id }, password || undefined)
             } else {
                 await addPerson({
                     firstName: person.firstName,
@@ -60,6 +61,7 @@ function PersonForm({ isEditing, existingPerson }: PersonFormProps) {
                     email: person.email,
                     nationality: person.nationality,
                     role: person.role,
+                    password,
                 })
             }
 
@@ -178,6 +180,30 @@ function PersonForm({ isEditing, existingPerson }: PersonFormProps) {
                                 onChange={(e) => setPerson({ ...person, nationality: e.target.value })}
                                 required
                             />
+                        </Form.Group>
+
+                        <Form.Group className="mb-4" controlId="password">
+                            <Form.Label className="fw-semibold">
+                                Contraseña
+                                {!isEditing && <span className="required-mark"> *</span>}
+                            </Form.Label>
+                            <Form.Control
+                                type="password"
+                                placeholder={isEditing ? 'Dejar vacío para mantener la actual' : 'Mínimo 8 caracteres, con letras y números'}
+                                value={password}
+                                minLength={8}
+                                onChange={(e) => setPassword(e.target.value)}
+                                autoComplete="new-password"
+                                required={!isEditing}
+                            />
+                            <Form.Text className="text-muted">
+                                {isEditing
+                                    ? 'Solo completá este campo si querés cambiar la contraseña.'
+                                    : 'La persona usará este correo y contraseña para iniciar sesión.'}
+                            </Form.Text>
+                            <Form.Control.Feedback type="invalid">
+                                Ingresá una contraseña de al menos 8 caracteres con letras y números.
+                            </Form.Control.Feedback>
                         </Form.Group>
 
                         <div className="exercise-actions d-flex justify-content-end gap-3">

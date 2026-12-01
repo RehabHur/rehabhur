@@ -51,6 +51,18 @@ function Sidebar() {
                         Ejercicios
                     </NavLink>
 
+                    {(user?.role === 'admin' || user?.role === 'docente') && (
+                        <NavLink
+                            to="/commisions"
+                            className={({ isActive }) =>
+                                'sidebar-item' + (isActive ? ' sidebar-item-active' : '')
+                            }
+                        >
+                            <Icon name="person-workspace" />
+                            Comisiones
+                        </NavLink>
+                    )}
+
                     <NavLink
                         to="/programs"
                         className={({ isActive }) =>
@@ -61,15 +73,17 @@ function Sidebar() {
                         Programas
                     </NavLink>
 
-                    <NavLink
-                        to="/persons"
-                        className={({ isActive }) =>
-                            'sidebar-item' + (isActive ? ' sidebar-item-active' : '')
-                        }
-                    >
-                        <Icon name="people" />
-                        Personas
-                    </NavLink>
+                    {user?.role === 'admin' && (
+                        <NavLink
+                            to="/persons"
+                            className={({ isActive }) =>
+                                'sidebar-item' + (isActive ? ' sidebar-item-active' : '')
+                            }
+                        >
+                            <Icon name="people" />
+                            Personas
+                        </NavLink>
+                    )}
 
                     <button type="button" className="sidebar-item">
                         <Icon name="gear" />

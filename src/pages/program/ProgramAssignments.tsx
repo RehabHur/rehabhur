@@ -1,52 +1,79 @@
 import { useNavigate } from "react-router-dom"
 import { usePrograms } from "../../context/usePrograms"
-import { usePersons } from "../../context/usePersons"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import type { PatientAssignment } from "../../types/program"
-import type { Person } from "../../types/person"
+import { getPatients, type PatientProfile } from "../../services/patientService"
 import Alert from "react-bootstrap/Alert"
 import './ProgramAssignments.css'
 import { assignPatientToProgram, removePatientFromProgram } from "../../services/programService"
 import { getErrorMessage } from "../../services/http"
 import { Icon } from "../../components/Icon"
+import { useAuth } from "../../context/useAuth"
 
 function ProgramAssignments() {
     const navigate = useNavigate()
+    const { user } = useAuth()
     const { programs, setPrograms, loading: programsLoading, error: programsError } = usePrograms()
-    const { persons, loading: personsLoading, error: personsError } = usePersons()
+
+    const [patients, setPatients] = useState<PatientProfile[]>([])
+    const [patientsLoading, setPatientsLoading] = useState(true)
+    const [patientsError, setPatientsError] = useState<string | null>(null)
 
     const [searchPatient, setSearchPatient] = useState('')
     const [selectedPatient, setSelectedPatient] = useState<PatientAssignment | null>(null)
     const [selectedProgram, setSelectedProgram] = useState<number | null>(null)
     const [error, setError] = useState<string | null>(null)
 
+    useEffect(() => {
+        let cancelled = false
 
-    const patients = persons.filter(p => p.role === 'paciente')
+        async function load() {
+            try {
+                setPatientsError(null)
+                const data = await getPatients()
+                if (!cancelled) setPatients(data)
+            } catch (error) {
+                if (!cancelled) {
+                    setPatientsError(getErrorMessage(error, 'No se pudieron cargar los pacientes.'))
+                }
+            } finally {
+                if (!cancelled) setPatientsLoading(false)
+            }
+        }
+        load()
+
+        return () => {
+            cancelled = true
+        }
+    }, [])
 
     const filteredPatients = patients.filter(p =>
-        p.firstName.toLowerCase().includes(searchPatient.toLowerCase()) ||
-        p.lastName.toLowerCase().includes(searchPatient.toLowerCase()) ||
+        p.name.toLowerCase().includes(searchPatient.toLowerCase()) ||
+        p.last_name.toLowerCase().includes(searchPatient.toLowerCase()) ||
         p.dni.includes(searchPatient) ||
         p.email.toLowerCase().includes(searchPatient.toLowerCase())
     )
+    const assignablePrograms = programs.filter(program =>
+        program.createdById === user?.id &&
+        (program.status === 'DRAFT' || program.status === 'REJECTED')
+    )
 
-
-    const handleSelectPatient = (patient: Person) => {
+    const handleSelectPatient = (patient: PatientProfile) => {
         setSelectedPatient({
             patientId: patient.id,
-            patientName: `${patient.firstName} ${patient.lastName}`,
+            patientName: `${patient.name} ${patient.last_name}`,
             dni: patient.dni
         })
         setError(null)
     }
 
     const handleAssign = async () => {
-        if(!selectedPatient) {
-            setError ('Primero seleccioná un paciente de la izquierda.')
+        if (!selectedPatient) {
+            setError('Primero seleccioná un paciente de la izquierda.')
             return
         }
-        if(selectedProgram === null) {
-            setError ('Seleccioná un programa de la derecha para asignar')
+        if (selectedProgram === null) {
+            setError('Seleccioná un programa de la derecha para asignar')
             return
         }
 
@@ -58,20 +85,17 @@ function ProgramAssignments() {
 
         try {
             setError(null)
-            await assignPatientToProgram(selectedProgram, selectedPatient)
+            const updated = await assignPatientToProgram(selectedProgram, selectedPatient)
 
-            setPrograms(prevPrograms => 
-                prevPrograms.map(prog => {
-                    if (prog.id !== selectedProgram) return prog
-                    return {...prog, assignedPatients: [...prog.assignedPatients, selectedPatient]}
-                })
+            setPrograms(prevPrograms =>
+                prevPrograms.map(prog => prog.id === updated.id ? updated : prog)
             )
 
             alert('Paciente asignado correctamente')
             setSelectedPatient(null)
             setSelectedProgram(null)
             setError(null)
-            
+
         } catch (error) {
             setError(getErrorMessage(error, 'No se pudo asignar el paciente.'))
         }
@@ -79,133 +103,137 @@ function ProgramAssignments() {
 
     const handleRemovePatient = async (programId: number, patientId: number) => {
         try {
-            await removePatientFromProgram(programId, patientId)
-            
-            setPrograms(prevPrograms => 
-                prevPrograms.map(prog => {
-                    if (prog.id === programId) {
-                        return {...prog, assignedPatients: prog.assignedPatients.filter(p => p.patientId !== patientId)}
-                    }
-                    return prog
-                })
+            const updated = await removePatientFromProgram(programId, patientId)
+
+            setPrograms(prevPrograms =>
+                prevPrograms.map(prog => prog.id === updated.id ? updated : prog)
             )
         } catch (error) {
             setError(getErrorMessage(error, 'No se pudo quitar al paciente.'))
         }
     }
 
-    return(
+    return (
         <section className="exercise-page">
             <header className="home-header mb-4">
                 <div>
                     <h1 className="exercise-title">Asignaciones de programas</h1>
-                    <p className="home-subtitle">Vinculá los programas necesarios a los pacientes correspondientes.</p>
+                    <p className="home-subtitle">Asigná a tus programas los pacientes que el docente vinculó con tu perfil.</p>
                 </div>
             </header>
 
-            {(programsLoading || personsLoading) && <p className="library-state">Cargando datos...</p>}
-            {(programsError || personsError) && (
-                <Alert variant="danger">{programsError ?? personsError}</Alert>
+            {(programsLoading || patientsLoading) && <p className="library-state">Cargando datos...</p>}
+            {(programsError || patientsError) && (
+                <Alert variant="danger">{programsError ?? patientsError}</Alert>
             )}
             {error && <p className="text-danger mb-3">{error}</p>}
 
-            {!programsLoading && !personsLoading && !programsError && !personsError && (
-            <div className="assignments-grid">
-                <div className="assignment-card">
-                    <h3 className="widget-title mb-3">Nueva asignación</h3>
-                    <p className="text-muted small mb-2">Paciente</p>
-                    
-                    <div className="library-search mb-3">
-                        <Icon name="search" className="library-search-icon" />
-                        <input
-                            type="text"
-                            placeholder="Buscar por nombre, email o DNI..."
-                            value={searchPatient}
-                            onChange={(e) => setSearchPatient(e.target.value)}
-                        />
-                    </div>
+            {!programsLoading && !patientsLoading && !programsError && !patientsError && (
+                <div className="assignments-grid">
+                    <div className="assignment-card">
+                        <h3 className="widget-title mb-3">Nueva asignación</h3>
+                        <p className="text-muted small mb-2">Paciente</p>
 
-                    <div className="patients-list">
-                        {filteredPatients.map(p => (
-                            <div 
-                                key={p.id} 
-                                className={`patient-item ${selectedPatient?.patientId === p.id ? 'selected' : ''}`}
-                                onClick={() => handleSelectPatient(p)}
-                            >
-                                <div className="person-avatar" style={{ width: 32, height: 32, fontSize: 11 }}>
-                                    {p.firstName[0]}{p.lastName[0]}
-                                </div>
-                                <div className="patient-info">
-                                    <span className="fw-semibold text-dark">{p.firstName} {p.lastName}</span>
-                                    <span className="text-muted small">DNI {p.dni}</span>
-                                </div>
-                                <span className="patient-status">
-                                    {selectedPatient?.patientId === p.id ? 'Seleccionado' : 'Aceptar'}
-                                </span>
-                            </div>
-                        ))}
-                    </div>
+                        <div className="library-search mb-3">
+                            <Icon name="search" className="library-search-icon" />
+                            <input
+                                type="text"
+                                placeholder="Buscar por nombre, email o DNI..."
+                                value={searchPatient}
+                                onChange={(e) => setSearchPatient(e.target.value)}
+                            />
+                        </div>
 
-                    <div className="d-flex gap-2 mt-4">
-                        <button className="btn btn-outline-secondary" onClick={() => navigate('/programs')}>Cancelar</button>
-                        <button className="btn btn-success" onClick={handleAssign}>Guardar</button>
-                    </div>
-                </div>
-
-
-                <div className="assignment-card">
-                    <h3 className="widget-title mb-3">Programas vigentes</h3>
-                    <p className="text-muted small mb-3">{programs.length} programas activos</p>
-
-                    <div className="programs-assign-list">
-                        {programs.map(program => (
-                            <div key={program.id} className="program-assign-item">
-                                <div 
-                                    className="program-header-row"
-                                    onClick={() => setSelectedProgram(program.id === selectedProgram ? null : program.id)}
+                        <div className="patients-list">
+                            {filteredPatients.map(p => (
+                                <div
+                                    key={p.id}
+                                    className={`patient-item ${selectedPatient?.patientId === p.id ? 'selected' : ''}`}
+                                    onClick={() => handleSelectPatient(p)}
                                 >
-                                    <input 
-                                        type="radio" 
-                                        name="programSelect" 
-                                        checked={selectedProgram === program.id}
-                                        onChange={() => setSelectedProgram(program.id)}
-                                        //readOnly
-                                        className="me-2"
-                                    />
-                                    <div className="flex-grow-1">
-                                        <p className="fw-bold text-dark mb-0">{program.name}</p>
-                                        <p className="text-muted small mb-0">Creado por: {program.createdBy}</p>
+                                    <div className="person-avatar" style={{ width: 32, height: 32, fontSize: 11 }}>
+                                        {p.name[0]}{p.last_name[0]}
                                     </div>
-                                    <span className="badge bg-light text-dark border">
-                                        {program.assignedPatients.length} asignados
+                                    <div className="patient-info">
+                                        <span className="fw-semibold text-dark">{p.name} {p.last_name}</span>
+                                        <span className="text-muted small">DNI {p.dni}</span>
+                                    </div>
+                                    <span className="patient-status">
+                                        {selectedPatient?.patientId === p.id ? 'Seleccionado' : 'Aceptar'}
                                     </span>
                                 </div>
+                            ))}
+                            {filteredPatients.length === 0 && (
+                                <p className="text-muted small">
+                                    {patients.length === 0
+                                        ? 'No tenés pacientes asignados por un docente.'
+                                        : 'No se encontraron pacientes.'}
+                                </p>
+                            )}
+                        </div>
+
+                        <div className="d-flex gap-2 mt-4">
+                            <button className="btn btn-outline-secondary" onClick={() => navigate('/programs')}>Cancelar</button>
+                            <button className="btn btn-success" onClick={handleAssign}>Guardar</button>
+                        </div>
+                    </div>
 
 
-                                {program.assignedPatients.length > 0 && (
-                                    <div className="assigned-patients">
-                                        <p className="text-muted small mb-1 mt-2">Pacientes asignados:</p>
-                                        {program.assignedPatients.map(ap => (
-                                            <div key={ap.patientId} className="assigned-patient-row">
-                                                <div className="person-avatar" style={{ width: 24, height: 24, fontSize: 9 }}>
-                                                    {ap.patientName[0]}
-                                                </div>
-                                                <span className="text-dark small">{ap.patientName}</span>
-                                                <button className="btn-remove-patient" title="Quitar" aria-label={`Quitar a ${ap.patientName}`} onClick={() => handleRemovePatient(program.id, ap.patientId)}>
-                                                    <Icon name="x-lg" />
-                                                </button>
-                                            </div>
-                                        ))}
+                    <div className="assignment-card">
+                        <h3 className="widget-title mb-3">Programas vigentes</h3>
+                        <p className="text-muted small mb-3">{assignablePrograms.length} programas disponibles para asignación</p>
+
+                        <div className="programs-assign-list">
+                            {assignablePrograms.map(program => (
+                                <div key={program.id} className="program-assign-item">
+                                    <div
+                                        className="program-header-row"
+                                        onClick={() => setSelectedProgram(program.id === selectedProgram ? null : program.id)}
+                                    >
+                                        <input
+                                            type="radio"
+                                            name="programSelect"
+                                            checked={selectedProgram === program.id}
+                                            onChange={() => setSelectedProgram(program.id)}
+                                            className="me-2"
+                                        />
+                                        <div className="flex-grow-1">
+                                            <p className="fw-bold text-dark mb-0">{program.name}</p>
+                                            <p className="text-muted small mb-0">Creado por: {program.createdBy}</p>
+                                        </div>
+                                        <span className="badge bg-light text-dark border">
+                                            {program.assignedPatients.length} asignados
+                                        </span>
                                     </div>
-                                )}
-                            </div>
-                        ))}
+
+
+                                    {program.assignedPatients.length > 0 && (
+                                        <div className="assigned-patients">
+                                            <p className="text-muted small mb-1 mt-2">Pacientes asignados:</p>
+                                            {program.assignedPatients.map(ap => (
+                                                <div key={ap.patientId} className="assigned-patient-row">
+                                                    <div className="person-avatar" style={{ width: 24, height: 24, fontSize: 9 }}>
+                                                        {ap.patientName[0]}
+                                                    </div>
+                                                    <span className="text-dark small">{ap.patientName}</span>
+                                                    <button className="btn-remove-patient" title="Quitar" aria-label={`Quitar a ${ap.patientName}`} onClick={() => handleRemovePatient(program.id, ap.patientId)}>
+                                                        <Icon name="x-lg" />
+                                                    </button>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            ))}
+                            {assignablePrograms.length === 0 && (
+                                <p className="text-muted small">No tenés programas propios disponibles para asignar pacientes.</p>
+                            )}
+                        </div>
                     </div>
                 </div>
-            </div>
             )}
         </section>
     )
 }
 
-export default ProgramAssignments;
+export default ProgramAssignments

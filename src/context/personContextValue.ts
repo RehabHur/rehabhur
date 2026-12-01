@@ -6,7 +6,7 @@ export type PersonContextType = {
     loading: boolean
     error: string | null
     addPerson: (person: PersonInput) => Promise<void>
-    updatePerson: (person: Person) => Promise<void>
+    updatePerson: (person: Person, password?: string) => Promise<void>
     removePerson: (id: number) => Promise<void>
 }
 

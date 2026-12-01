@@ -11,4 +11,6 @@ export type Person = {
     role: Role
 }
 
-export type PersonInput = Omit<Person, 'id'>
+export type PersonInput = Omit<Person, 'id'> & {
+    password?: string
+}

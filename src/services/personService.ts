@@ -15,7 +15,7 @@ export async function createPerson(person: PersonInput): Promise<Person> {
     return readJson<Person>(response, 'No se pudo crear la persona')
 }
 
-export async function updatePerson(person: Person): Promise<Person> {
+export async function updatePerson(person: Person, password?: string): Promise<Person> {
     const response = await apiFetch(`${BASE_URL}/persons/${person.id.toString()}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -26,6 +26,7 @@ export async function updatePerson(person: Person): Promise<Person> {
             email: person.email,
             nationality: person.nationality,
             role: person.role,
+            ...(password ? { password } : {}),
         }),
     })
     return readJson<Person>(response, 'No se pudo actualizar la persona')

@@ -8,25 +8,40 @@ import {
 } from '../services/exerciseService'
 import { ExerciseContext } from './exerciseContextValue'
 import { getErrorMessage } from '../services/http'
+import { useAuth } from './useAuth'
 
 export function ExerciseProvider({ children }: { children: ReactNode }) {
+    const { user } = useAuth()
     const [exercises, setExercises] = useState<Exercise[]>([])
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
 
     useEffect(() => {
+        if (!user) return
+
+        let cancelled = false
+
         async function load() {
             try {
                 const data = await getExercises()
-                setExercises(data)
+                if (!cancelled) {
+                    setExercises(data)
+                    setError(null)
+                }
             } catch (error) {
-                setError(getErrorMessage(error, 'No se pudieron cargar los ejercicios.'))
+                if (!cancelled) {
+                    setError(getErrorMessage(error, 'No se pudieron cargar los ejercicios.'))
+                }
             } finally {
-                setLoading(false)
+                if (!cancelled) setLoading(false)
             }
         }
         load()
-    }, [])
+
+        return () => {
+            cancelled = true
+        }
+    }, [user])
 
     const addExercise = async (exercise: ExerciseInput) => {
         const created = await createExercise(exercise)
