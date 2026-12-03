@@ -1,5 +1,11 @@
+export type Difficulty =
+    | 'Principiante'
+    | 'Intermedio'
+    | 'Avanzado'
+    | 'Intenso'
+    | 'Moderado'
+    | 'Liviano'
 
-//export type Difficulty = 'Principiante' | 'Intermedio' | 'Avanzado' | 'Intenso' | 'Moderado' | 'Liviano'
 export type ProgramStatus = 'DRAFT' | 'PENDING' | 'APPROVED' | 'REJECTED'
 
 export type ProgramExercise = {
@@ -18,19 +24,24 @@ export type PatientAssignment = {
 export type Program = {
     id: number
     name: string
+    difficulty: Difficulty
     status: ProgramStatus
-    createdAt: string
-    studentId: number
-    patientId: number
+    createdBy: string
+    createdById: number | null
+    date: string
     exercises: ProgramExercise[]
     assignedPatients: PatientAssignment[]
+    student?: { id: number; name: string; last_name: string } | null
 }
 
-// export type ProgramInput = {
-//     name: string
-//     studentId: number
-//     patientId: number
-//     exerciseIds: number[]
-// }
+export type ProgramInput = {
+    name: string
+    difficulty: Difficulty
+    date: string
+}
 
-export type ProgramInput = Omit<Program, 'id' | 'exercises' | 'assignedPatients'>
+export type ProgramExerciseInput = {
+    exerciseId: number
+    series: number
+    repetitions: number
+}

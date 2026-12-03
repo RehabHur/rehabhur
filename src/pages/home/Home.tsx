@@ -14,8 +14,9 @@ function Home() {
     const { persons, loading: personsLoading, error: personsError } = usePersons()
     const { programs, loading: programsLoading, error: programsError } = usePrograms()
 
+    const isAdmin = user?.role === 'admin'
     const displayedExercises = exercises.slice(0, 2)
-    const displayedPersons = persons.slice(0, 2)
+    const displayedPersons = isAdmin ? persons.slice(0, 2) : []
     const totalPacientes = persons.filter(p => p.role === 'paciente').length
 
     const countLabel = (loading: boolean, error: string | null, count: number) =>
@@ -34,27 +35,31 @@ function Home() {
             </header>
 
             <div className="home-kpi-grid">
-                <div className="kpi-card">
-                    <div>
-                        <p className="kpi-title">Personas registradas</p>
-                        <h2 className="kpi-value">{countLabel(personsLoading, personsError, persons.length)}</h2>
-                        <p className="kpi-sub">{personsError ? 'No se pudo cargar' : 'Total en el sistema'}</p>
+                {isAdmin && (
+                    <div className="kpi-card">
+                        <div>
+                            <p className="kpi-title">Personas registradas</p>
+                            <h2 className="kpi-value">{countLabel(personsLoading, personsError, persons.length)}</h2>
+                            <p className="kpi-sub">{personsError ? 'No se pudo cargar' : 'Total en el sistema'}</p>
+                        </div>
+                        <div className="kpi-icon kpi-green">
+                            <Icon name="people" />
+                        </div>
                     </div>
-                    <div className="kpi-icon kpi-green">
-                        <Icon name="people" />
-                    </div>
-                </div>
+                )}
 
-                <div className="kpi-card">
-                    <div>
-                        <p className="kpi-title">Pacientes registrados</p>
-                        <h2 className="kpi-value">{countLabel(personsLoading, personsError, totalPacientes)}</h2>
-                        <p className="kpi-sub">{personsError ? 'No se pudo cargar' : 'Con rol paciente'}</p>
+                {isAdmin && (
+                    <div className="kpi-card">
+                        <div>
+                            <p className="kpi-title">Pacientes registrados</p>
+                            <h2 className="kpi-value">{countLabel(personsLoading, personsError, totalPacientes)}</h2>
+                            <p className="kpi-sub">{personsError ? 'No se pudo cargar' : 'Con rol paciente'}</p>
+                        </div>
+                        <div className="kpi-icon kpi-teal">
+                            <Icon name="heart-pulse" />
+                        </div>
                     </div>
-                    <div className="kpi-icon kpi-teal">
-                        <Icon name="heart-pulse" />
-                    </div>
-                </div>
+                )}
 
 
                 <div className="kpi-card">

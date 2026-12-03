@@ -1,72 +1,89 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { useAuth } from '../../context/useAuth'
+import Alert from 'react-bootstrap/Alert'
 import { getProgramById, updateProgramStatus } from '../../services/programService'
-import type { Program } from '../../types/program'
 import { getErrorMessage } from '../../services/http'
+import { usePrograms } from '../../context/usePrograms'
+import type { Program } from '../../types/program'
 import './EvaluateProgram.css'
 
+function formatDate(value: string): string {
+    const date = new Date(value)
+    if (Number.isNaN(date.getTime())) return value
+    return date.toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+}
+
 function EvaluateProgram() {
-    const { programId } = useParams<{ programId: string }>()
+    const { id, programId: legacyProgramId } = useParams<{ id: string, programId: string }>()
+    const programId = id ?? legacyProgramId
     const navigate = useNavigate()
-    const { user } = useAuth()
+    const { setPrograms } = usePrograms()
 
     const [program, setProgram] = useState<Program | null>(null)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
-    const [actionError, setActionError] = useState<string | null>(null)
+    const [submitting, setSubmitting] = useState(false)
 
     useEffect(() => {
+        let cancelled = false
+
         async function load() {
             try {
+                setError(null)
                 const data = await getProgramById(Number(programId))
-                setProgram(data)
+                if (!cancelled) setProgram(data)
             } catch (error) {
-                console.error('Error al cargar el programa', error)
-                setError('No se pudo cargar el programa.')
+                if (!cancelled) {
+                    setError(getErrorMessage(error, 'No se pudo cargar el programa.'))
+                }
             } finally {
-                setLoading(false)
+                if (!cancelled) setLoading(false)
             }
         }
         load()
+
+        return () => {
+            cancelled = true
+        }
     }, [programId])
 
-    const handleApprove = async () => {
-        if (!window.confirm('¿Estás seguro que querés APROBAR este programa?')) return
+    const handleStatusChange = async (status: 'APPROVED' | 'REJECTED') => {
+        if (!program) return
+
+        const action = status === 'APPROVED' ? 'aprobar' : 'rechazar'
+        if (!window.confirm(`¿Estás seguro que querés ${action} este programa?`)) return
 
         try {
-            setActionError(null)
-            await updateProgramStatus(Number(programId), 'APPROVED', user?.id || 1)
-            alert('Programa aprobado correctamente')
+            setSubmitting(true)
+            setError(null)
+            const updated = await updateProgramStatus(program.id, status)
+            setPrograms((prev) => prev.map((item) => (item.id === updated.id ? updated : item)))
+            alert(status === 'APPROVED' ? 'Programa aprobado' : 'Programa rechazado')
             navigate(-1)
         } catch (error) {
-            setActionError(getErrorMessage(error, 'No se pudo aprobar el programa.'))
-        }
-    }
-
-    const handleReject = async () => {
-        if (!window.confirm('¿Estás seguro que querés RECHAZAR este programa?')) return
-
-        try {
-            setActionError(null)
-            await updateProgramStatus(Number(programId), 'REJECTED', user?.id || 1)
-            alert('Programa rechazado correctamente')
-            navigate(-1)
-        } catch (error) {
-            setActionError(getErrorMessage(error, 'No se pudo rechazar el programa.'))
+            setError(getErrorMessage(error, `No se pudo ${action} el programa.`))
+        } finally {
+            setSubmitting(false)
         }
     }
 
     if (loading) return <p className="library-state">Cargando programa...</p>
-    if (error) return <p className="library-state library-state-error">{error}</p>
-    if (!program) return <p className="text-muted mt-4">Programa no encontrado.</p>
+    if (!program) {
+        return (
+            <section className="exercise-page">
+                <Alert variant="danger">{error ?? 'No se encontró el programa.'}</Alert>
+            </section>
+        )
+    }
+
+    const isPending = program.status === 'PENDING'
 
     return (
         <section className="exercise-page">
             <header className="home-header mb-4">
                 <div>
-                    <button 
-                        className="btn btn-link text-decoration-none p-0 mb-2 text-success" 
+                    <button
+                        className="btn btn-link text-decoration-none p-0 mb-2 text-success"
                         onClick={() => navigate(-1)}
                     >
                         ← Volver a autorizaciones
@@ -76,26 +93,34 @@ function EvaluateProgram() {
                 </div>
             </header>
 
-            {actionError && <p className="text-danger mb-3">{actionError}</p>}
+            {error && <Alert variant="danger">{error}</Alert>}
 
             <div className="evaluate-card">
                 <div className="evaluate-header">
                     <h2 className="evaluate-title">{program.name}</h2>
-                    
+
                     <div className="evaluate-info-grid">
                         <div className="evaluate-info-item">
-                            <span className="info-label">Estudiante ID</span>
-                            <span className="info-value">{program.studentId}</span>
+                            <span className="info-label">Estudiante</span>
+                            <span className="info-value">
+                                {program.student ? `${program.student.name} ${program.student.last_name}` : 'Sin asignar'}
+                            </span>
                         </div>
                         <div className="evaluate-info-item">
-                            <span className="info-label">Paciente ID</span>
-                            <span className="info-value">{program.patientId}</span>
+                            <span className="info-label">Paciente</span>
+                            <span className="info-value">
+                                {program.assignedPatients.length > 0
+                                    ? program.assignedPatients.map((patient) => patient.patientName).join(', ')
+                                    : 'Sin asignar'}
+                            </span>
                         </div>
                         <div className="evaluate-info-item">
                             <span className="info-label">Fecha de creación</span>
-                            <span className="info-value">
-                                {program.createdAt ? new Date(program.createdAt).toLocaleDateString('es-AR') : '—'}
-                            </span>
+                            <span className="info-value">{formatDate(program.date)}</span>
+                        </div>
+                        <div className="evaluate-info-item">
+                            <span className="info-label">Dificultad</span>
+                            <span className="info-value">{program.difficulty}</span>
                         </div>
                     </div>
                 </div>
@@ -103,32 +128,43 @@ function EvaluateProgram() {
                 <div className="evaluate-exercises">
                     <h3 className="evaluate-subtitle">Ejercicios</h3>
                     <div className="exercise-list">
-                        {program.exercises && program.exercises.length > 0 ? (
-                            program.exercises.map((ex, index) => (
-                                <div key={index} className="exercise-row">
-                                    <span className="exercise-name">{ex.name}</span>
-                                    <span className="exercise-details">
-                                        {ex.series} series · {ex.repetitions} repeticiones
-                                    </span>
-                                </div>
-                            ))
-                        ) : (
-                            <p className="text-muted">Este programa no tiene ejercicios cargados.</p>
+                        {program.exercises.map((ex) => (
+                            <div key={ex.id} className="exercise-row">
+                                <span className="exercise-name">{ex.name}</span>
+                                <span className="exercise-details">{ex.series} series · {ex.repetitions} repeticiones</span>
+                            </div>
+                        ))}
+                        {program.exercises.length === 0 && (
+                            <p className="text-muted">El programa no tiene ejercicios cargados.</p>
                         )}
                     </div>
                 </div>
 
-                <div className="evaluate-actions">
-                    <button className="btn btn-outline-danger" onClick={handleReject}>
-                        Rechazar programa
-                    </button>
-                    <button className="btn btn-success" onClick={handleApprove}>
-                        Aprobar programa
-                    </button>
-                </div>
+                {isPending ? (
+                    <div className="evaluate-actions">
+                        <button
+                            className="btn btn-outline-danger"
+                            onClick={() => handleStatusChange('REJECTED')}
+                            disabled={submitting}
+                        >
+                            Rechazar programa
+                        </button>
+                        <button
+                            className="btn btn-success"
+                            onClick={() => handleStatusChange('APPROVED')}
+                            disabled={submitting}
+                        >
+                            Aprobar programa
+                        </button>
+                    </div>
+                ) : (
+                    <Alert variant="info" className="mb-0">
+                        Este programa ya fue evaluado. Estado actual: {program.status}.
+                    </Alert>
+                )}
             </div>
         </section>
     )
 }
 
-export default EvaluateProgram;
+export default EvaluateProgram

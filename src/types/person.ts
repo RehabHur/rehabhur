@@ -12,4 +12,6 @@ export type Person = {
     commissionId?: number | null
 }
 
-export type PersonInput = Omit<Person, 'id'>
+export type PersonInput = Omit<Person, 'id'> & {
+    password?: string
+}

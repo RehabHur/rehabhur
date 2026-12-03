@@ -1,8 +1,7 @@
 import { BASE_URL } from '../api'
-import type { Person } from '../types/person'
-import { fetchAllPages} from './http'
+import { fetchAllPages } from './http'
 
-type TeacherResponse = {
+export type TeacherProfile = {
     id: number
     name: string
     last_name: string
@@ -10,16 +9,6 @@ type TeacherResponse = {
     dni: string
 }
 
-export async function getTeachers(): Promise<Person[]> {
-    const data = await fetchAllPages<TeacherResponse>(`${BASE_URL}/teachers`, 'No se pudieron obtener los docentes')
-    
-    return data.map(t => ({
-        id: t.id,
-        firstName: t.name,
-        lastName: t.last_name,
-        email: t.email,
-        dni: t.dni,
-        nationality: 'Argentina', // Asigno nacionalidad porque persona requiere eso
-        role: 'docente'           // Asigno el rol para que la app lo reconozca
-    }))
+export async function getTeachers(): Promise<TeacherProfile[]> {
+    return fetchAllPages<TeacherProfile>(`${BASE_URL}/teachers`, 'No se pudieron obtener los docentes')
 }
