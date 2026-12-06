@@ -2,13 +2,13 @@ import { useNavigate } from "react-router-dom"
 import { usePrograms } from "../../context/usePrograms"
 import { useEffect, useState } from "react"
 import type { PatientAssignment } from "../../types/program"
-import { getPatients, type PatientProfile } from "../../services/patientService"
 import Alert from "react-bootstrap/Alert"
 import './ProgramAssignments.css'
 import { assignPatientToProgram, removePatientFromProgram } from "../../services/programService"
 import { getErrorMessage } from "../../services/http"
 import { Icon } from "../../components/Icon"
 import { useAuth } from "../../context/useAuth"
+import { getStudentById, type PatientProfile } from "../../services/studentService"
 
 function ProgramAssignments() {
     const navigate = useNavigate()
@@ -28,13 +28,17 @@ function ProgramAssignments() {
         let cancelled = false
 
         async function load() {
+            if (!user) {
+                setPatientsLoading(false)
+                return
+            }
             try {
                 setPatientsError(null)
-                const data = await getPatients()
-                if (!cancelled) setPatients(data)
+                const studentData = await getStudentById(user.id)
+                if (!cancelled) setPatients(studentData.patients || [])
             } catch (error) {
                 if (!cancelled) {
-                    setPatientsError(getErrorMessage(error, 'No se pudieron cargar los pacientes.'))
+                    setPatientsError(getErrorMessage(error, 'No se pudieron cargar tus pacientes autorizados.'))
                 }
             } finally {
                 if (!cancelled) setPatientsLoading(false)
@@ -45,7 +49,7 @@ function ProgramAssignments() {
         return () => {
             cancelled = true
         }
-    }, [])
+    }, [user])
 
     const filteredPatients = patients.filter(p =>
         p.name.toLowerCase().includes(searchPatient.toLowerCase()) ||
@@ -236,4 +240,4 @@ function ProgramAssignments() {
     )
 }
 
-export default ProgramAssignments
+export default ProgramAssignments;
