@@ -43,13 +43,6 @@ export async function getProgramById(id: number): Promise<Program> {
     return readJson<Program>(response, 'No se pudo obtener el programa')
 }
 
-export async function getProgramsByStudent(studentId: number): Promise<Program[]> {
-    return fetchAllPages<Program>(
-        `${BASE_URL}/programs?studentId=${studentId}`,
-        'No se pudieron obtener los programas del estudiante',
-    )
-}
-
 export async function createProgram(program: ProgramInput, exercises: ProgramExercise[]): Promise<Program> {
     const response = await apiFetch(`${BASE_URL}/programs`, {
         method: 'POST',
@@ -78,15 +71,6 @@ export async function updateProgram(program: Program): Promise<Program> {
     return readJson<Program>(response, 'No se pudo actualizar el programa')
 }
 
-export async function updateProgramStatus(id: number, status: ProgramStatus): Promise<Program> {
-    const response = await apiFetch(`${BASE_URL}/programs/${id}/status`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status }),
-    })
-    return readJson<Program>(response, 'No se pudo actualizar el estado del programa')
-}
-
 export async function deleteProgram(id: number): Promise<void> {
     const response = await apiFetch(`${BASE_URL}/programs/${id}`, {
         method: 'DELETE',
@@ -102,11 +86,11 @@ export async function getProgramsByStudent(studentId: number, status?: string): 
     return fetchAllPages<Program>(url, 'No se pudieron obtener los programas del estudiante')
 }
 
-export async function updateProgramStatus(programId: number, status: 'APPROVED' | 'REJECTED', teacherId: number): Promise<Program> {
+export async function updateProgramStatus(programId: number, status: 'APPROVED' | 'REJECTED' | 'PENDING' | 'DRAFT', teacherId?: number, feedback?: string): Promise<Program> {
     const response = await apiFetch(`${BASE_URL}/programs/${programId}/status`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status, teacherId }),
+        body: JSON.stringify({ status, teacherId, feedback }),
     })
     return readJson<Program>(response, 'No se pudo actualizar el estado del programa')
 }

@@ -7,38 +7,15 @@ import {
     removePatientsFromStudent,
     type StudentProfile,
 } from '../../services/studentService'
-import { getProgramsByStudent } from '../../services/programService'
 import { getPatients, type PatientProfile } from '../../services/patientService'
 import { getErrorMessage } from '../../services/http'
-import type { Program, ProgramStatus } from '../../types/program'
 import './StudentDetail.css'
-
-const statusLabels: Record<ProgramStatus, string> = {
-    DRAFT: 'Borrador',
-    PENDING: 'Pendiente',
-    APPROVED: 'Aprobado',
-    REJECTED: 'Rechazado',
-}
-
-const statusBadges: Record<ProgramStatus, string> = {
-    DRAFT: 'bg-secondary',
-    PENDING: 'bg-warning text-dark',
-    APPROVED: 'bg-success',
-    REJECTED: 'bg-danger',
-}
-
-function formatDate(value: string): string {
-    const date = new Date(value)
-    if (Number.isNaN(date.getTime())) return value
-    return date.toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
-}
 
 function StudentDetail() {
     const { commissionId, studentId } = useParams<{ commissionId: string, studentId: string }>()
     const navigate = useNavigate()
 
     const [student, setStudent] = useState<StudentProfile | null>(null)
-    const [programs, setPrograms] = useState<Program[]>([])
     const [patients, setPatients] = useState<PatientProfile[]>([])
     const [selectedPatientId, setSelectedPatientId] = useState('')
     const [savingPatient, setSavingPatient] = useState(false)
@@ -53,18 +30,16 @@ function StudentDetail() {
             if (!studentId) return
             try {
                 setError(null)
-                const [studentData, programData, patientData] = await Promise.all([
+                const [studentData, patientData] = await Promise.all([
                     getStudentById(Number(studentId)),
-                    getProgramsByStudent(Number(studentId)),
                     getPatients(),
                 ])
                 if (cancelled) return
                 setStudent(studentData)
-                setPrograms(programData)
                 setPatients(patientData)
             } catch (error) {
                 if (!cancelled) {
-                    setError(getErrorMessage(error, 'No se pudieron cargar las autorizaciones.'))
+                    setError(getErrorMessage(error, 'No se pudieron cargar los datos.'))
                 }
             } finally {
                 if (!cancelled) setLoading(false)
@@ -106,7 +81,7 @@ function StudentDetail() {
         }
     }
 
-    if (loading) return <p className="library-state">Cargando autorizaciones...</p>
+    if (loading) return <p className="library-state">Cargando asignaciones de pacientes...</p>
     if (error) return <section className="exercise-page"><Alert variant="danger">{error}</Alert></section>
     if (!student) return <p className="text-muted mt-4">Estudiante no encontrado.</p>
 
@@ -120,8 +95,8 @@ function StudentDetail() {
                     >
                         ← Volver a comisiones
                     </button>
-                    <h1 className="exercise-title">Autorizaciones de {student.name} {student.last_name}</h1>
-                    <p className="home-subtitle">Revisá los programas creados por el estudiante para sus pacientes.</p>
+                    <h1 className="exercise-title">Asignaciones de {student.name} {student.last_name}</h1>
+                    <p className="home-subtitle">Gestioná los pacientes autorizados para este estudiante.</p>
                 </div>
             </header>
 
@@ -131,7 +106,7 @@ function StudentDetail() {
                 <div className="w-100">
                     <h2 className="authorization-name">Pacientes asignados al estudiante</h2>
                     <p className="authorization-meta mb-3">
-                        Asigná pacientes a este estudiante. La asignación a cada programa la realiza el estudiante.
+                        Asigná pacientes a este estudiante. La asignación a cada programa la realiza luego el estudiante.
                     </p>
                     <div className="d-flex flex-wrap gap-2 align-items-center mb-3">
                         <select
@@ -179,48 +154,8 @@ function StudentDetail() {
                     </div>
                 </div>
             </section>
-
-            <div className="authorization-list">
-                {programs.length === 0 ? (
-                    <p className="text-muted">Este estudiante todavía no creó programas.</p>
-                ) : (
-                    programs.map((program) => {
-                        const pending = program.status === 'PENDING'
-
-                        return (
-                            <div
-                                key={program.id}
-                                className={`authorization-card ${pending ? 'authorization-card-clickable' : ''}`}
-                                onClick={pending
-                                    ? () => navigate(`/commissions/${commissionId}/student/${studentId}/evaluate/${program.id}`)
-                                    : undefined}
-                            >
-                                <div className="authorization-info">
-                                    <h3 className="authorization-name">
-                                        {program.name}
-                                    </h3>
-                                    <p className="authorization-meta">
-                                        <strong>Paciente:</strong>{' '}
-                                        {program.assignedPatients.length > 0
-                                            ? program.assignedPatients.map((patient) => patient.patientName).join(', ')
-                                            : 'Sin asignar'}{' '}
-                                        <br />
-                                        <strong>Fecha de creación:</strong> {formatDate(program.date)}
-                                    </p>
-                                </div>
-
-                                <div className="authorization-actions">
-                                    <span className={`badge ${statusBadges[program.status]} px-3 py-2`}>
-                                        {statusLabels[program.status].toUpperCase()}
-                                    </span>
-                                </div>
-                            </div>
-                        )
-                    })
-                )}
-            </div>
         </section>
     )
 }
 
-export default StudentDetail
+export default StudentDetail;

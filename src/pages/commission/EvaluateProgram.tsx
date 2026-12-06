@@ -23,6 +23,7 @@ function EvaluateProgram() {
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
     const [submitting, setSubmitting] = useState(false)
+    const [feedback, setFeedback] = useState('')
 
     useEffect(() => {
         let cancelled = false
@@ -50,13 +51,18 @@ function EvaluateProgram() {
     const handleStatusChange = async (status: 'APPROVED' | 'REJECTED') => {
         if (!program) return
 
+        if (status === 'REJECTED' && !feedback.trim()) {
+            setError('Escribí una observación para que el estudiante sepa qué corregir antes de rechazar.')
+            return
+        }
+
         const action = status === 'APPROVED' ? 'aprobar' : 'rechazar'
         if (!window.confirm(`¿Estás seguro que querés ${action} este programa?`)) return
 
         try {
             setSubmitting(true)
             setError(null)
-            const updated = await updateProgramStatus(program.id, status)
+            const updated = await updateProgramStatus(program.id, status, undefined, status === 'REJECTED' ? feedback : undefined)
             setPrograms((prev) => prev.map((item) => (item.id === updated.id ? updated : item)))
             alert(status === 'APPROVED' ? 'Programa aprobado' : 'Programa rechazado')
             navigate(-1)
@@ -140,6 +146,20 @@ function EvaluateProgram() {
                     </div>
                 </div>
 
+                {isPending && (
+                    <div className="evaluate-feedback mb-4">
+                        <h3 className="evaluate-subtitle">Observación para el estudiante (Obligatorio si rechazás)</h3>
+                        <textarea
+                            className="form-control"
+                            rows={3}
+                            placeholder="Escribí una corrección o indicación para el estudiante..."
+                            value={feedback}
+                            onChange={(e) => setFeedback(e.target.value)}
+                            disabled={submitting}
+                        />
+                    </div>
+                )}
+
                 {isPending ? (
                     <div className="evaluate-actions">
                         <button
@@ -167,4 +187,4 @@ function EvaluateProgram() {
     )
 }
 
-export default EvaluateProgram
+export default EvaluateProgram;

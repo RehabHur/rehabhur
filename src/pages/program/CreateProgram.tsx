@@ -129,6 +129,9 @@ function ProgramForm({ isEditing, existingProgram }: ProgramFormProps) {
             name: program.name.trim(),
             difficulty: program.difficulty,
             date: program.date,
+            studentId: 0,
+            patientId: 0,
+            exerciseIds: []
         }
 
         try {
