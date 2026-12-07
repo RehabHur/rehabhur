@@ -62,7 +62,7 @@ function EvaluateProgram() {
         try {
             setSubmitting(true)
             setError(null)
-            const updated = await updateProgramStatus(program.id, status, undefined, status === 'REJECTED' ? feedback : undefined)
+            const updated = await updateProgramStatus(program.id, status, status === 'REJECTED' ? feedback : undefined)
             setPrograms((prev) => prev.map((item) => (item.id === updated.id ? updated : item)))
             alert(status === 'APPROVED' ? 'Programa aprobado' : 'Programa rechazado')
             navigate(-1)
@@ -145,6 +145,20 @@ function EvaluateProgram() {
                         )}
                     </div>
                 </div>
+
+                {program.academicFeedbacks && program.academicFeedbacks.length > 0 && (
+                    <div className="evaluate-feedback mb-4">
+                        <h3 className="evaluate-subtitle">Historial de observaciones</h3>
+                        <ul className="list-unstyled">
+                            {program.academicFeedbacks.map(fb => (
+                                <li key={fb.id} className="mb-2 p-3 bg-light rounded">
+                                    <strong>{fb.teacherName} {fb.teacherLastName}</strong> - {formatDate(fb.createdAt)}
+                                    <p className="mb-0 mt-1">{fb.message}</p>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                )}
 
                 {isPending && (
                     <div className="evaluate-feedback mb-4">

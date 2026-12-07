@@ -56,6 +56,12 @@ function PersonForm({ isEditing, existingPerson }: PersonFormProps) {
         loadCommissions()
     }, [])
 
+    useEffect(() => {
+        if (isEditing && existingPerson?.commissionId) {
+            setSelectedCommissionId(String(existingPerson.commissionId))
+        }
+    }, [isEditing, existingPerson])
+
     const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault()
         const form = event.currentTarget
@@ -71,7 +77,11 @@ function PersonForm({ isEditing, existingPerson }: PersonFormProps) {
             setSubmitting(true)
 
             if (isEditing && existingPerson) {
-                await updatePerson({ ...person, id: existingPerson.id }, password || undefined)
+                await updatePerson({ 
+                    ...person, 
+                    id: existingPerson.id,
+                    commissionId: selectedCommissionId ? Number(selectedCommissionId) : null
+                }, password || undefined)
             } else {
                 await addPerson({
                     firstName: person.firstName,
@@ -169,6 +179,7 @@ function PersonForm({ isEditing, existingPerson }: PersonFormProps) {
                                         value={person.role}
                                         onChange={(e) => setPerson({ ...person, role: e.target.value as Role })}
                                         required
+                                        disabled={isEditing} // El rol no suele cambiarse en edición
                                     >
                                         <option value="paciente">Paciente</option>
                                         <option value="estudiante">Estudiante</option>
@@ -226,7 +237,7 @@ function PersonForm({ isEditing, existingPerson }: PersonFormProps) {
                             </Form.Control.Feedback>
                         </Form.Group>
 
-                        {!isEditing && (person.role === 'estudiante' || person.role === 'docente') && (
+                        {(person.role === 'estudiante' || person.role === 'docente') && (
                             <Form.Group className="mb-4" controlId="commission">
                                 <Form.Label className="fw-semibold">
                                     Comisión asignada<span className="required-mark"> *</span>

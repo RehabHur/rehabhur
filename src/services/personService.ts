@@ -1,6 +1,6 @@
 import { BASE_URL } from '../api'
 import type { Person, PersonInput } from '../types/person'
-import { apiFetch, readJson } from './http'
+import { apiFetch, fetchAllPages, readJson } from './http'
 
 export async function createPerson(person: PersonInput): Promise<Person> {
     if (person.role === 'estudiante') {
@@ -77,4 +77,8 @@ export async function updatePerson(person: Person, password?: string): Promise<P
 export async function deletePerson(id: number): Promise<void> {
     const response = await apiFetch(`${BASE_URL}/persons/${id}`, { method: 'DELETE' })
     await readJson<void>(response, 'No se pudo eliminar la persona')
+}
+
+export async function getPersons(): Promise<Person[]> {
+    return fetchAllPages<Person>(`${BASE_URL}/persons`, 'No se pudieron obtener las personas')
 }

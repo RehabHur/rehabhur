@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import type { Program, ProgramExercise, ProgramInput } from '../types/program'
+import type { Program, ProgramInput } from '../types/program'
 import { 
     getPrograms, 
     createProgram, 
@@ -43,8 +43,8 @@ export function ProgramProvider({ children }: { children: ReactNode }) {
         }
     }, [user])
 
-    const addProgram = async (program: ProgramInput, exercises: ProgramExercise[]) => {
-        const created = await createProgram(program, exercises)
+    const addProgram = async (program: ProgramInput) => {
+        const created = await createProgram(program)
         setPrograms((prev) => [...prev, created])
     }
 

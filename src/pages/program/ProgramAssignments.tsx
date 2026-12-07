@@ -8,7 +8,7 @@ import { assignPatientToProgram, removePatientFromProgram } from "../../services
 import { getErrorMessage } from "../../services/http"
 import { Icon } from "../../components/Icon"
 import { useAuth } from "../../context/useAuth"
-import { getStudentById, type PatientProfile } from "../../services/studentService"
+import { getStudents, type PatientProfile } from "../../services/studentService"
 
 function ProgramAssignments() {
     const navigate = useNavigate()
@@ -34,8 +34,14 @@ function ProgramAssignments() {
             }
             try {
                 setPatientsError(null)
-                const studentData = await getStudentById(user.id)
-                if (!cancelled) setPatients(studentData.patients || [])
+                const allStudents = await getStudents()
+                const currentStudent = allStudents.find(s => s.email === user.email)
+                
+                if (currentStudent?.patients) {
+                    if (!cancelled) setPatients(currentStudent.patients)
+                } else {
+                    if (!cancelled) setPatients([])
+                }
             } catch (error) {
                 if (!cancelled) {
                     setPatientsError(getErrorMessage(error, 'No se pudieron cargar tus pacientes autorizados.'))
@@ -57,6 +63,7 @@ function ProgramAssignments() {
         p.dni.includes(searchPatient) ||
         p.email.toLowerCase().includes(searchPatient.toLowerCase())
     )
+    
     const assignablePrograms = programs.filter(program =>
         program.createdById === user?.id &&
         (program.status === 'DRAFT' || program.status === 'REJECTED')
@@ -89,7 +96,7 @@ function ProgramAssignments() {
 
         try {
             setError(null)
-            const updated = await assignPatientToProgram(selectedProgram, selectedPatient)
+            const updated = await assignPatientToProgram(selectedProgram, selectedPatient.patientId)
 
             setPrograms(prevPrograms =>
                 prevPrograms.map(prog => prog.id === updated.id ? updated : prog)
