@@ -116,14 +116,10 @@ function ProgramList() {
 
             <div className="program-list">
                 {currentPrograms.map((program) => {
-                    const initials = program.createdBy.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()
+                    const initials = (program.createdBy || '—').split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()
                     const formattedDate = new Date(program.date).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).replace('.', '')
-                    //const isOwner = program.createdById === user?.id
-                    //const canManage = user?.role === 'admin' || isOwner
-                    //const canAssignPatient = user?.role === 'estudiante' && isOwner &&
-                    //    (program.status === 'DRAFT' || program.status === 'REJECTED')
-                    //const canSubmit = canManage && (program.status === 'DRAFT' || program.status === 'REJECTED')
-                    //const canEvaluate = program.status === 'PENDING' && (user?.role === 'admin' || user?.role === 'docente')
+
+                    const lastFeedback = program.academicFeedbacks?.find(fb => fb.programStatus === 'REJECTED')
 
                     return (
                         <div key={program.id} className="program-card">
@@ -148,10 +144,10 @@ function ProgramList() {
                                     </p>
                                     <p className="program-date">{formattedDate}</p>
 
-                                    {program.status === 'REJECTED' && program.feedback && (
+                                    {program.status === 'REJECTED' && lastFeedback && (
                                         <div className="program-feedback">
                                             <strong>Observación del docente:</strong>
-                                            <p>{program.feedback}</p>
+                                            <p>{lastFeedback.message}</p>
                                         </div>
                                     )}
                                 </div>

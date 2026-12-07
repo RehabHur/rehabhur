@@ -15,7 +15,7 @@ import './PersonList.css'
 
 const ITEMS_PER_PAGE = 8
 const roles: Role[] = ['admin', 'docente', 'estudiante', 'paciente']
-type PersonRoleFilter = Role | 'all'
+type PersonRoleFilter = Role | 'admin'
 type PersonListRow = Pick<Person, 'id' | 'firstName' | 'lastName' | 'dni' | 'email' | 'role'> & {
     source: 'person' | 'account'
 }
@@ -28,7 +28,7 @@ const roleLabels: Record<Role, string> = {
 }
 
 function getInitialRole(value: string | null): PersonRoleFilter {
-    return roles.includes(value as Role) ? (value as Role) : 'all'
+    return roles.includes(value as Role) ? (value as Role) : 'admin'
 }
 
 function PersonList() {
@@ -78,44 +78,44 @@ function PersonList() {
     const accountsError = user?.role === 'admin' && accountResult.userId === user.id
         ? accountResult.error
         : null
-    const personRows: PersonListRow[] = persons.map(({ id, firstName, lastName, dni, email, role }) => ({
-        id,
-        firstName,
-        lastName,
-        dni,
-        email,
-        role,
+
+    const personRows: PersonListRow[] = persons.map((p) => ({
+        id: p.id,
+        firstName: p.firstName || '',
+        lastName: p.lastName || '',
+        dni: p.dni || '',
+        email: p.email || '',
+        role: p.role || 'paciente',
         source: 'person',
     }))
+
     const accountRows: PersonListRow[] = accountUsers
         .filter((account) => !persons.some((person) =>
-            person.email.toLowerCase() === account.email.toLowerCase() || person.dni === account.dni,
+            (person.email || '').toLowerCase() === (account.email || '').toLowerCase() || person.dni === account.dni,
         ))
-        .map(({ id, firstName, lastName, dni, email, role }) => ({
-            id,
-            firstName,
-            lastName,
-            dni,
-            email,
-            role,
+        .map((account) => ({
+            id: account.id,
+            firstName: account.firstName || '',
+            lastName: account.lastName || '',
+            dni: account.dni || '',
+            email: account.email || '',
+            role: account.role || 'paciente',
             source: 'account',
         }))
 
-    // 1. Filtramos por búsqueda y por la pestaña activa
     const filteredPersons = [...personRows, ...accountRows].filter((p) => {
-        const text = search.toLowerCase()
+        const text = (search || '').toLowerCase()
         const matchesSearch = 
-            p.firstName.toLowerCase().includes(text) ||
-            p.lastName.toLowerCase().includes(text) ||
-            p.dni.includes(text) ||
-            p.email.toLowerCase().includes(text)
+            (p.firstName || '').toLowerCase().includes(text) ||
+            (p.lastName || '').toLowerCase().includes(text) ||
+            (p.dni || '').includes(text) ||
+            (p.email || '').toLowerCase().includes(text)
         
-        const matchesRole = activeTab === 'all' || p.role === activeTab
+        const matchesRole = p.role === activeTab
 
         return matchesSearch && matchesRole
     })
 
-    // 2. Paginación
     const totalPages = Math.ceil(filteredPersons.length / ITEMS_PER_PAGE)
     const displayPage = Math.min(currentPage, Math.max(totalPages, 1))
     const startIndex = (displayPage - 1) * ITEMS_PER_PAGE
@@ -132,7 +132,7 @@ function PersonList() {
         setActiveTab(role)
         setSearchParams((prev) => {
             const next = new URLSearchParams(prev)
-            if (role === 'all') next.delete('role')
+            if (role === 'admin') next.delete('role')
             else next.set('role', role)
             return next
         }, { replace: true })
@@ -177,13 +177,11 @@ function PersonList() {
             {accountsError && <Alert variant="warning">{accountsError}</Alert>}
             {actionError && <p className="library-state library-state-error">{actionError}</p>}
 
-            {/* Pestañas de Bootstrap para filtrar por rol */}
             <Tabs
                 activeKey={activeTab}
                 onSelect={handleTabChange}
                 className="mb-4 custom-tabs"
             >
-                <Tab eventKey="all" title="Todas" />
                 {user?.role === 'admin' && <Tab eventKey="admin" title="Administradores" />}
                 <Tab eventKey="docente" title="Docentes" />
                 <Tab eventKey="estudiante" title="Estudiantes" />
@@ -209,7 +207,7 @@ function PersonList() {
                                     <td>
                                         <div className="person-name-cell">
                                             <div className="person-avatar">
-                                                {person.firstName.charAt(0)}{person.lastName.charAt(0)}
+                                                {(person.firstName || ' ').charAt(0)}{(person.lastName || ' ').charAt(0)}
                                             </div>
                                             <span className="fw-semibold text-dark">
                                                 {person.firstName} {person.lastName}
@@ -218,13 +216,13 @@ function PersonList() {
                                     </td>
                                     <td>
                                         <div className="person-contact-cell">
-                                            <span>{person.email}</span>
-                                            <span className="text-muted small">DNI {person.dni}</span>
+                                            <span>{person.email || 'Sin email'}</span>
+                                            <span className="text-muted small">DNI {person.dni || 'Sin DNI'}</span>
                                         </div>
                                     </td>
                                     <td>
                                         <span className={`badge-role badge-${person.role}`}>
-                                            {roleLabels[person.role]}
+                                            {roleLabels[person.role] || person.role}
                                         </span>
                                     </td>
                                     <td className="text-end">
@@ -262,7 +260,6 @@ function PersonList() {
                     </table>
                 </div>
 
-                {/* Paginación (idéntica a ejercicios) */}
                 {totalPages > 1 && (
                     <div className="library-pagination mt-4">
                         <button className="library-page-btn" disabled={displayPage === 1} onClick={() => setCurrentPage((prev) => prev - 1)}>← Anterior</button>
