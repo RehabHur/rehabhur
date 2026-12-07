@@ -7,6 +7,69 @@ export async function getPersons(): Promise<Person[]> {
 }
 
 export async function createPerson(person: PersonInput): Promise<Person> {
+    if (person.role === 'estudiante') {
+        const response = await apiFetch(`${BASE_URL}/students`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                name: person.firstName,
+                last_name: person.lastName,
+                dni: person.dni,
+                email: person.email,
+                commissionId: person.commissionId || null,
+            }),
+        })
+        return readJson<Person>(response, 'No se pudo crear el estudiante')
+    }
+
+    if (person.role === 'paciente') {
+        const response = await apiFetch(`${BASE_URL}/patients`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                name: person.firstName,
+                last_name: person.lastName,
+                dni: person.dni,
+                email: person.email,
+            }),
+        })
+        return readJson<Person>(response, 'No se pudo crear el paciente')
+    }
+
+    if (person.role === 'docente') {
+        await apiFetch(`${BASE_URL}/users`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                firstName: person.firstName,
+                lastName: person.lastName,
+                dni: person.dni,
+                email: person.email,
+                password: person.password || 'Password123',
+                role: 'docente',
+            }),
+        })
+        const teacherResponse = await apiFetch(`${BASE_URL}/teachers`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                name: person.firstName,
+                last_name: person.lastName,
+                dni: person.dni,
+                email: person.email,
+            }),
+        })
+        const teacher = await readJson<Person>(teacherResponse, 'No se pudo crear el docente')
+        if (person.commissionId) {
+            await apiFetch(`${BASE_URL}/teachers/${teacher.id}/commissions`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ commissionIds: [person.commissionId] }),
+            })
+        }
+        return teacher
+    }
+
     const response = await apiFetch(`${BASE_URL}/persons`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
