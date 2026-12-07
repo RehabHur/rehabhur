@@ -22,7 +22,9 @@ const toExercisePayload = (exercises: ProgramExercise[] | ProgramExerciseInput[]
 const mapProgram = (data: any): Program => {
     return {
         ...data,
-        createdBy: data.createdBy ? `${data.createdBy.firstName} ${data.createdBy.lastName}` : '—',
+        createdBy: data.createdBy 
+    ? `${data.createdBy.firstName || data.createdBy.name || ''} ${data.createdBy.lastName || data.createdBy.last_name || ''}`.trim() 
+    : 'Estudiante',
         assignedPatients: data.assignments ? data.assignments.map((a: any) => ({
             patientId: a.patient.id,
             patientName: `${a.patient.name} ${a.patient.last_name}`,

@@ -8,7 +8,7 @@ import { assignPatientToProgram, removePatientFromProgram } from "../../services
 import { getErrorMessage } from "../../services/http"
 import { Icon } from "../../components/Icon"
 import { useAuth } from "../../context/useAuth"
-import { getStudents, type PatientProfile } from "../../services/studentService"
+import { getMyPatients, type PatientProfile } from "../../services/studentService"
 
 function ProgramAssignments() {
     const navigate = useNavigate()
@@ -34,14 +34,8 @@ function ProgramAssignments() {
             }
             try {
                 setPatientsError(null)
-                const allStudents = await getStudents()
-                const currentStudent = allStudents.find(s => s.email === user.email)
-                
-                if (currentStudent?.patients) {
-                    if (!cancelled) setPatients(currentStudent.patients)
-                } else {
-                    if (!cancelled) setPatients([])
-                }
+                const myPatients = await getMyPatients()
+                if (!cancelled) setPatients(myPatients)
             } catch (error) {
                 if (!cancelled) {
                     setPatientsError(getErrorMessage(error, 'No se pudieron cargar tus pacientes autorizados.'))
