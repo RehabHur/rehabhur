@@ -15,3 +15,33 @@ export type Person = {
 export type PersonInput = Omit<Person, 'id'> & {
     password?: string
 }
+
+export type StudentProfile = {
+    id: number
+    personId?: number
+    name: string
+    last_name: string
+    email: string
+    dni: string
+    commissionId: number | null
+    patients?: PatientProfile[]
+}
+
+export type TeacherProfile = {
+    id: number
+    personId?: number
+    name: string
+    last_name: string
+    email: string
+    dni: string
+}
+
+export type PatientProfile = {
+    id: number
+    personId?: number
+    name: string
+    last_name: string
+    email: string
+    dni: string
+    commissionId?: number | null
+}

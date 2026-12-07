@@ -1,6 +1,5 @@
 import { BASE_URL } from "../api"
 import type {
-    PatientAssignment,
     Program,
     ProgramExercise,
     ProgramExerciseInput,
@@ -9,41 +8,67 @@ import type {
 } from "../types/program"
 import { apiFetch, fetchAllPages, readJson } from "./http"
 
-const toExercisePayload = (exercises: ProgramExercise[]): ProgramExerciseInput[] =>
-    exercises.map((exercise) => ({
-        exerciseId: exercise.id,
-        series: exercise.series,
-        repetitions: exercise.repetitions,
-    }))
+const toExercisePayload = (exercises: ProgramExercise[] | ProgramExerciseInput[]): ProgramExerciseInput[] => {
+    return exercises.map((exercise) => {
+        if ('exerciseId' in exercise) return exercise;
+        return {
+            exerciseId: exercise.id,
+            series: exercise.series,
+            repetitions: exercise.repetitions,
+        };
+    });
+}
+
+const mapProgram = (data: any): Program => {
+    return {
+        ...data,
+        createdBy: data.createdBy ? `${data.createdBy.firstName} ${data.createdBy.lastName}` : '—',
+        assignedPatients: data.assignments ? data.assignments.map((a: any) => ({
+            patientId: a.patient.id,
+            patientName: `${a.patient.name} ${a.patient.last_name}`,
+            dni: a.patient.dni
+        })) : [],
+        exercises: data.exercises ? data.exercises.map((e: any) => ({
+            id: e.exerciseId,
+            name: e.exercise?.name || 'Ejercicio',
+            series: e.series,
+            repetitions: e.repetitions
+        })) : [],
+    };
+}
 
 export async function getPrograms(): Promise<Program[]> {
-    return fetchAllPages<Program>(`${BASE_URL}/programs`, 'No se pudieron obtener los programas')
-}
-
-export async function assignPatientToProgram(programId: number, patient: PatientAssignment): Promise<Program> {
-    const response = await apiFetch(`${BASE_URL}/programs/${programId}/assign`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ patientId: patient.patientId }),
-    })
-
-    return readJson<Program>(response, 'No se pudo asignar el paciente')
-}
-
-export async function removePatientFromProgram(programId: number, patientId: number): Promise<Program> {
-    const response = await apiFetch(`${BASE_URL}/programs/${programId}/patients/${patientId}`, {
-        method: 'DELETE',
-    })
-
-    return readJson<Program>(response, 'No se pudo desasignar al paciente')
+    const programs = await fetchAllPages<any>(`${BASE_URL}/programs`, 'No se pudieron obtener los programas')
+    return programs.map(mapProgram)
 }
 
 export async function getProgramById(id: number): Promise<Program> {
     const response = await apiFetch(`${BASE_URL}/programs/${id}`)
-    return readJson<Program>(response, 'No se pudo obtener el programa')
+    const data = await readJson<any>(response, 'No se pudo obtener el programa')
+    return mapProgram(data)
 }
 
-export async function createProgram(program: ProgramInput, exercises: ProgramExercise[]): Promise<Program> {
+export async function assignPatientToProgram(programId: number, patientId: number): Promise<Program> {
+    const response = await apiFetch(`${BASE_URL}/programs/${programId}/assign`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ patientId }),
+    })
+
+    const data = await readJson<any>(response, 'No se pudo asignar el paciente')
+    return mapProgram(data)
+}
+
+export async function removePatientFromProgram(programId: number, patientId: number): Promise<Program> {
+    const response = await apiFetch(`${BASE_URL}/programs/${programId}//assign/${patientId}`, {
+        method: 'DELETE',
+    })
+
+    const data = await readJson<any>(response, 'No se pudo desasignar al paciente')
+    return mapProgram(data)
+}
+
+export async function createProgram(program: ProgramInput): Promise<Program> {
     const response = await apiFetch(`${BASE_URL}/programs`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -51,10 +76,11 @@ export async function createProgram(program: ProgramInput, exercises: ProgramExe
             name: program.name,
             difficulty: program.difficulty,
             date: program.date,
-            exercises: toExercisePayload(exercises),
+            exercises: program.exercises,
         }),
     })
-    return readJson<Program>(response, 'No se pudo crear el programa')
+    const data = await readJson<any>(response, 'No se pudo crear el programa')
+    return mapProgram(data)
 }
 
 export async function updateProgram(program: Program): Promise<Program> {
@@ -68,7 +94,8 @@ export async function updateProgram(program: Program): Promise<Program> {
             exercises: toExercisePayload(program.exercises),
         }),
     })
-    return readJson<Program>(response, 'No se pudo actualizar el programa')
+    const data = await readJson<any>(response, 'No se pudo actualizar el programa')
+    return mapProgram(data)
 }
 
 export async function deleteProgram(id: number): Promise<void> {
@@ -79,18 +106,19 @@ export async function deleteProgram(id: number): Promise<void> {
     await readJson<void>(response, 'No se pudo eliminar el programa')
 }
 
-export async function getProgramsByStudent(studentId: number, status?: string): Promise<Program[]> {
-    let url = `${BASE_URL}/programs?studentId=${studentId}`
-    if (status) url += `&status=${status}`
+// export async function getProgramsByStudent(studentId: number, status?: string): Promise<Program[]> {
+//     let url = `${BASE_URL}/programs?studentId=${studentId}`
+//     if (status) url += `&status=${status}`
     
-    return fetchAllPages<Program>(url, 'No se pudieron obtener los programas del estudiante')
-}
+//     return fetchAllPages<Program>(url, 'No se pudieron obtener los programas del estudiante')
+// }
 
-export async function updateProgramStatus(programId: number, status: 'APPROVED' | 'REJECTED' | 'PENDING' | 'DRAFT', teacherId?: number, feedback?: string): Promise<Program> {
+export async function updateProgramStatus(programId: number, status: ProgramStatus, message?: string): Promise<Program> {
     const response = await apiFetch(`${BASE_URL}/programs/${programId}/status`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status, teacherId, feedback }),
+        body: JSON.stringify({ status, message }),
     })
-    return readJson<Program>(response, 'No se pudo actualizar el estado del programa')
+    const data = await readJson<any>(response, 'No se pudo actualizar el estado del programa')
+    return mapProgram(data)
 }
