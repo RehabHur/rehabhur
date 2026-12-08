@@ -91,6 +91,8 @@
     border-radius: 8px;
     font-size: 13px;
     color: #7f1d1d;
+    word-break: break-word;
+    overflow-wrap: anywhere;
 }
 
 .program-feedback strong {
@@ -176,5 +178,11 @@
         position: static;
         margin-top: 8px;
         font-size: 12px;
+    }
+
+    .program-feedback {
+        width: 100%;
+        margin-top: 16px;
+        box-sizing: border-box;
     }
 }

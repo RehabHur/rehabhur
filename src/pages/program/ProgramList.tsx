@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { usePrograms } from '../../context/usePrograms'
 import { useAuth } from '../../context/useAuth'
-import { updateProgramStatus } from '../../services/programService'
+import { updateProgramStatus, getProgramFeedbacks } from '../../services/programService'
 import { getErrorMessage } from '../../services/http'
 import { Icon } from '../../components/Icon'
 import type { Program, ProgramStatus } from '../../types/program'
@@ -32,6 +32,21 @@ function ProgramList() {
     const [search, setSearch] = useState('')
     const [currentPage, setCurrentPage] = useState(1)
     const [actionError, setActionError] = useState<string | null>(null)
+    const [feedbacks, setFeedbacks] = useState<Record<number, any[]>>({})
+
+    useEffect(() => {
+        if (user?.role !== 'estudiante') return
+        programs.forEach(async (program) => {
+            if (program.status === 'REJECTED' || program.status === 'DRAFT') {
+                try {
+                    const data = await getProgramFeedbacks(program.id)
+                    setFeedbacks(prev => ({ ...prev, [program.id]: data }))
+                } catch (e) {
+                    console.error("Error al cargar feedback del programa", program.id, e)
+                }
+            }
+        })
+    }, [programs, user])
 
     const filteredPrograms = programs.filter(p => {
     const matchesSearch = p.name.toLowerCase().includes(search.toLowerCase())
@@ -93,6 +108,7 @@ function ProgramList() {
     if (loading) return <section className="exercise-page"><p className="library-state">Cargando programas...</p></section>
     if (error) return <section className="exercise-page"><p className="library-state library-state-error">{error}</p></section>
 
+    
     return (
         <section className="exercise-page">
             <header className="program-header">
@@ -122,10 +138,6 @@ function ProgramList() {
                     const initials = (program.createdBy || '—').split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()
                     const formattedDate = new Date(program.date).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).replace('.', '')
 
-                    const lastFeedback = program.academicFeedbacks
-                        ?.filter(fb => fb.authorRole === 'docente')
-                        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0]
-
                     return (
                         <div key={program.id} className="program-card">
                             <div className="program-card-content">
@@ -149,10 +161,17 @@ function ProgramList() {
                                     </p>
                                     <p className="program-date">{formattedDate}</p>
 
-                                    {lastFeedback && (
+                                    {feedbacks[program.id] && feedbacks[program.id].length > 0 && (
                                         <div className="program-feedback" style={{ backgroundColor: '#fff3cd', padding: '10px', borderRadius: '5px', marginTop: '10px', borderLeft: '4px solid #ffc107' }}>
-                                            <strong style={{ color: '#664d03' }}>Observación del docente:</strong>
-                                            <p className="mb-0 mt-1" style={{ color: '#664d03' }}>{lastFeedback.message}</p>
+                                            <strong style={{ color: '#664d03' }}>Observaciones:</strong>
+                                            {feedbacks[program.id]
+                                                .filter((fb: any) => fb.message && fb.message.trim() !== '')
+                                                .map((fb: any) => (
+                                                    <p key={fb.id} className="mb-0 mt-1" style={{ color: '#664d03' }}>
+                                                        <strong>{fb.teacherName || 'Docente'}:</strong> {fb.message}
+                                                    </p>
+                                                ))
+                                            }
                                         </div>
                                     )}
                                 </div>

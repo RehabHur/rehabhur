@@ -36,6 +36,7 @@ const mapProgram = (data: any): Program => {
             series: e.series,
             repetitions: e.repetitions
         })) : [],
+        academicFeedbacks: data.academicFeedbacks || [] 
     };
 }
 
@@ -112,8 +113,14 @@ export async function updateProgramStatus(programId: number, status: ProgramStat
     const response = await apiFetch(`${BASE_URL}/programs/${programId}/status`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status, message, feedback: message, programStatus: status}),
+        body: JSON.stringify({ status, comment: message}),
     })
     const data = await readJson<any>(response, 'No se pudo actualizar el estado del programa')
     return mapProgram(data)
+}
+
+export async function getProgramFeedbacks(programId: number): Promise<any[]> {
+    const response = await apiFetch(`${BASE_URL}/programs/${programId}/feedback`)
+    const data = await readJson<{ data: any[] }>(response, 'No se pudieron obtener los comentarios')
+    return data.data
 }
