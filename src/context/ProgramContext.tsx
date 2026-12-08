@@ -50,7 +50,19 @@ export function ProgramProvider({ children }: { children: ReactNode }) {
 
     const updateProgram = async (program: Program) => {
         const updated = await updateProgramService(program)
-        setPrograms((prev) => prev.map((p) => (p.id === updated.id ? updated : p)))
+        setPrograms((prev) => 
+            prev.map((p) => {
+                if (p.id === updated.id) {
+                    return {
+                        ...updated,
+                        assignedPatients: updated.assignedPatients?.length > 0 
+                            ? updated.assignedPatients 
+                            : p.assignedPatients 
+                    }
+                }
+                return p
+            })
+        )
     }
 
     const removeProgram = async (id: number) => {
