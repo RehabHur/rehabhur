@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { usePrograms } from '../../context/usePrograms'
 import { useAuth } from '../../context/useAuth'
-import { updateProgramStatus } from '../../services/programService'
+import { updateProgramStatus, getProgramFeedbacks } from '../../services/programService'
 import { getErrorMessage } from '../../services/http'
 import { Icon } from '../../components/Icon'
-import type { ProgramStatus } from '../../types/program'
+import type { Program, ProgramStatus } from '../../types/program'
 import './ProgramList.css'
 
 const ITEMS_PER_PAGE = 6
@@ -32,14 +32,58 @@ function ProgramList() {
     const [search, setSearch] = useState('')
     const [currentPage, setCurrentPage] = useState(1)
     const [actionError, setActionError] = useState<string | null>(null)
+    const [feedbacks, setFeedbacks] = useState<Record<number, any[]>>({})
 
-    const filteredPrograms = programs.filter(p =>
-        p.name.toLowerCase().includes(search.toLowerCase())
-    )
+    useEffect(() => {
+        if (user?.role !== 'estudiante') return
+        programs.forEach(async (program) => {
+            if (program.status === 'REJECTED' || program.status === 'DRAFT') {
+                try {
+                    const data = await getProgramFeedbacks(program.id)
+                    setFeedbacks(prev => ({ ...prev, [program.id]: data }))
+                } catch (e) {
+                    console.error("Error al cargar feedback del programa", program.id, e)
+                }
+            }
+        })
+    }, [programs, user])
+
+    const filteredPrograms = programs.filter(p => {
+    const matchesSearch = p.name.toLowerCase().includes(search.toLowerCase())
+    const isDocenteHidingDraft = user?.role === 'docente' && p.status === 'DRAFT'
+    
+    return matchesSearch && !isDocenteHidingDraft
+})
 
     const totalPages = Math.ceil(filteredPrograms.length / ITEMS_PER_PAGE)
     const startIndex = (currentPage - 1) * ITEMS_PER_PAGE
     const currentPrograms = filteredPrograms.slice(startIndex, startIndex + ITEMS_PER_PAGE)
+
+    const isOwner = (program: Program) => program.createdById === user?.id
+
+    const canEdit = (program: Program) => {
+        const isEditable = program.status === 'DRAFT' || program.status === 'REJECTED'
+        return isEditable && (user?.role === 'admin' || isOwner(program))
+    }
+
+    const canDelete = (program: Program) => {
+        const isDeletable = program.status === 'DRAFT'
+        return isDeletable && (user?.role === 'admin' || isOwner(program))
+    }
+
+    const canAssignPatient = (program: Program) => {
+        const isAssignable = program.status === 'DRAFT' || program.status === 'REJECTED'
+        return user?.role === 'estudiante' && isOwner(program) && isAssignable
+    }
+
+    const canSubmit = (program: Program) => {
+        const isSubmittable = (program.status === 'DRAFT' || program.status === 'REJECTED') && program.assignedPatients.length > 0
+        return isSubmittable && (user?.role === 'admin' || isOwner(program))
+    }
+
+    const canEvaluate = (program: Program) => {
+        return program.status === 'PENDING' && (user?.role === 'docente' || user?.role === 'admin')
+    }
 
     const handleDelete = async (id: number) => {
         if (!window.confirm('¿Seguro que querés eliminar este programa?')) return
@@ -64,6 +108,7 @@ function ProgramList() {
     if (loading) return <section className="exercise-page"><p className="library-state">Cargando programas...</p></section>
     if (error) return <section className="exercise-page"><p className="library-state library-state-error">{error}</p></section>
 
+    
     return (
         <section className="exercise-page">
             <header className="program-header">
@@ -90,14 +135,8 @@ function ProgramList() {
 
             <div className="program-list">
                 {currentPrograms.map((program) => {
-                    const initials = program.createdBy.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()
+                    const initials = (program.createdBy || '—').split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()
                     const formattedDate = new Date(program.date).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).replace('.', '')
-                    const isOwner = program.createdById === user?.id
-                    const canManage = user?.role === 'admin' || isOwner
-                    const canAssignPatient = user?.role === 'estudiante' && isOwner &&
-                        (program.status === 'DRAFT' || program.status === 'REJECTED')
-                    const canSubmit = canManage && (program.status === 'DRAFT' || program.status === 'REJECTED')
-                    const canEvaluate = program.status === 'PENDING' && (user?.role === 'admin' || user?.role === 'docente')
 
                     return (
                         <div key={program.id} className="program-card">
@@ -121,29 +160,43 @@ function ProgramList() {
                                         )}
                                     </p>
                                     <p className="program-date">{formattedDate}</p>
+
+                                    {feedbacks[program.id] && feedbacks[program.id].length > 0 && (
+                                        <div className="program-feedback" style={{ backgroundColor: '#fff3cd', padding: '10px', borderRadius: '5px', marginTop: '10px', borderLeft: '4px solid #ffc107' }}>
+                                            <strong style={{ color: '#664d03' }}>Observaciones:</strong>
+                                            {feedbacks[program.id]
+                                                .filter((fb: any) => fb.message && fb.message.trim() !== '')
+                                                .map((fb: any) => (
+                                                    <p key={fb.id} className="mb-0 mt-1" style={{ color: '#664d03' }}>
+                                                        <strong>{fb.teacherName || 'Docente'}:</strong> {fb.message}
+                                                    </p>
+                                                ))
+                                            }
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                             <div className="program-actions">
-                                {canAssignPatient && (
+                                {canAssignPatient(program) && (
                                     <Link to={`/programs/${program.id}/assign`} className="program-btn-assign">
                                         + Asignar paciente
                                     </Link>
                                 )}
                                 <div className="program-btns">
-                                    {canSubmit && (
+                                    {canSubmit(program) && (
                                         <button type="button" className="library-btn library-btn-edit" onClick={() => handleSendToReview(program.id)}>
                                             Enviar a revisión
                                         </button>
                                     )}
-                                    {canEvaluate && (
+                                    {canEvaluate(program) && (
                                         <button type="button" className="library-btn library-btn-edit" onClick={() => navigate(`/programs/${program.id}/evaluate`)}>
                                             Evaluar
                                         </button>
                                     )}
-                                    {canManage && (program.status === 'DRAFT' || program.status === 'REJECTED') && (
+                                    {canEdit(program)&& (
                                         <button type="button" className="library-btn library-btn-edit" onClick={() => navigate(`/programs/${program.id}/edit`)}>Editar</button>
                                     )}
-                                    {canManage && (
+                                    {canDelete(program)&& (
                                         <button type="button" className="library-btn library-btn-delete" onClick={() => handleDelete(program.id)}>Eliminar</button>
                                     )}
                                 </div>

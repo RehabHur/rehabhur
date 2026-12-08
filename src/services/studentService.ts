@@ -46,3 +46,8 @@ export async function removePatientsFromStudent(id: number, patientIds: number[]
     })
     return readJson<StudentProfile>(response, 'No se pudieron quitar los pacientes')
 }
+
+export async function getMyPatients(): Promise<PatientProfile[]> {
+    const response = await apiFetch(`${BASE_URL}/students/me/patients`)
+    return readJson<PatientProfile[]>(response, 'No se pudieron obtener tus pacientes')
+}
