@@ -5,6 +5,7 @@ import { usePrograms } from '../../context/usePrograms'
 import { useExercises } from '../../context/useExercises'
 import { getEmbedUrl, getThumbnailUrl, getYoutubeId } from '../../utils/youtube'
 import { Icon } from '../../components/Icon'
+import ProgramComments from '../../components/ProgramComments'
 import '../exercise/CreateExercise.css'
 import '../exercise/ExerciseList.css'
 import './PatientPrograms.css'
@@ -15,6 +16,8 @@ function PatientSession() {
     const { programs, loading, error } = usePrograms()
     const { exercises, error: exercisesError } = useExercises()
     const [currentIndex, setCurrentIndex] = useState(0)
+    const [finished, setFinished] = useState(false)
+    const [feedbackSent, setFeedbackSent] = useState(false)
 
     const program = programs.find((p) => p.id === Number(id) && p.status === 'APPROVED')
 
@@ -31,6 +34,34 @@ function PatientSession() {
 
     if (program.exercises.length === 0) {
         return <section className="exercise-page"><p className="library-state">Este programa todavía no tiene ejercicios.</p></section>
+    }
+
+    if (finished) {
+        return (
+            <section className="exercise-page patient-narrow">
+                <Link to={`/patient-programs/${program.id}`} className="patient-back">‹ {program.name}</Link>
+                <h1 className="exercise-title patient-title">¡Terminaste la sesión!</h1>
+                <p className="patient-subtitle">Completaste los {program.exercises.length} ejercicios del programa.</p>
+
+                {feedbackSent ? (
+                    <Alert variant="success">¡Gracias! Tu comentario quedó guardado en el programa.</Alert>
+                ) : (
+                    <ProgramComments
+                        programId={program.id}
+                        title="¿Cómo te fue?"
+                        placeholder="Contanos si algo te dolió o te costó..."
+                        showHistory={false}
+                        onSent={() => setFeedbackSent(true)}
+                    />
+                )}
+
+                <div className="patient-session-actions">
+                    <button type="button" className="patient-btn" onClick={() => navigate('/patient-programs')}>
+                        Volver a Mis programas
+                    </button>
+                </div>
+            </section>
+        )
     }
 
     const current = program.exercises[currentIndex]
@@ -85,7 +116,7 @@ function PatientSession() {
                         ← Anterior
                     </button>
                     {isLast ? (
-                        <button type="button" className="patient-btn" onClick={() => navigate('/patient-programs')}>
+                        <button type="button" className="patient-btn" onClick={() => setFinished(true)}>
                             Finalizar sesión
                         </button>
                     ) : (

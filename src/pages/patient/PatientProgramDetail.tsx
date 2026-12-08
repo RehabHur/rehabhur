@@ -4,6 +4,7 @@ import { usePrograms } from '../../context/usePrograms'
 import { useExercises } from '../../context/useExercises'
 import { getThumbnailUrl } from '../../utils/youtube'
 import { Icon } from '../../components/Icon'
+import ProgramComments from '../../components/ProgramComments'
 import '../exercise/CreateExercise.css'
 import '../exercise/ExerciseList.css'
 import './PatientPrograms.css'
@@ -71,6 +72,12 @@ function PatientProgramDetail() {
                     <Icon name="play-fill" /> Comenzar programa
                 </button>
             )}
+
+            <ProgramComments
+                programId={program.id}
+                title="Comentarios del programa"
+                placeholder="Contanos cómo te sentís con este programa..."
+            />
         </section>
     )
 }

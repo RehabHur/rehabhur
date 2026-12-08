@@ -1,4 +1,3 @@
-
 import './Home.css'
 import { useAuth } from '../../context/useAuth'
 import { useExercises } from '../../context/useExercises'
@@ -7,12 +6,15 @@ import { usePrograms } from '../../context/usePrograms'
 import { Link } from 'react-router-dom'
 import logoUnahur from '../../assets/logo-unahur.png'
 import { Icon } from '../../components/Icon'
+import PatientHome from '../patient/PatientHome'
 
 function Home() {
     const { user } = useAuth()
     const { exercises, loading: exercisesLoading, error: exercisesError } = useExercises()
     const { persons, loading: personsLoading, error: personsError } = usePersons()
     const { programs, loading: programsLoading, error: programsError } = usePrograms()
+
+    if (user?.role === 'paciente') return <PatientHome />
 
     const isStaff = user?.role === 'admin' || user?.role === 'docente'
     const displayedExercises = exercises.slice(0, 2)

@@ -2,6 +2,7 @@ import { BASE_URL } from "../api"
 import type {
     PatientAssignment,
     Program,
+    ProgramClinicalComment,
     ProgramExercise,
     ProgramExerciseInput,
     ProgramInput,
@@ -93,4 +94,26 @@ export async function deleteProgram(id: number): Promise<void> {
     })
     if (response.status === 204) return
     await readJson<void>(response, 'No se pudo eliminar el programa')
+}
+
+const COMMENTS_NOT_READY = 'Los comentarios todavía no están disponibles.'
+
+export async function getProgramComments(programId: number): Promise<ProgramClinicalComment[]> {
+    const response = await apiFetch(`${BASE_URL}/programs/${programId}/comments`)
+    if (response.status === 404) throw new Error(COMMENTS_NOT_READY)
+
+    const result = await readJson<{ data: ProgramClinicalComment[] }>(response, 'No se pudieron obtener los comentarios')
+    return result.data
+}
+
+export async function addProgramComment(programId: number, message: string): Promise<ProgramClinicalComment> {
+    const response = await apiFetch(`${BASE_URL}/programs/${programId}/comments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message }),
+    })
+    if (response.status === 404) throw new Error(COMMENTS_NOT_READY)
+
+    const result = await readJson<{ data: ProgramClinicalComment }>(response, 'No se pudo enviar el comentario')
+    return result.data
 }

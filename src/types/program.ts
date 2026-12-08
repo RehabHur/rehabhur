@@ -45,3 +45,14 @@ export type ProgramExerciseInput = {
     series: number
     repetitions: number
 }
+
+export type ProgramClinicalComment = {
+    id: number
+    programId: number
+    authorId: number
+    authorRole: 'admin' | 'docente' | 'estudiante' | 'paciente'
+    authorName: string
+    authorLastName: string
+    message: string
+    createdAt: string
+}
