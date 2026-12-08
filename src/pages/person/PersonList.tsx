@@ -89,6 +89,11 @@ function PersonList() {
         source: 'person',
     }))
 
+    // Filtrar duplicados
+    const uniquePersons = personRows.filter((v, i, a) => 
+        a.findIndex(t => t.email === v.email || t.dni === v.dni) === i
+    )
+
     const accountRows: PersonListRow[] = accountUsers
         .filter((account) => !persons.some((person) =>
             (person.email || '').toLowerCase() === (account.email || '').toLowerCase() || person.dni === account.dni,
@@ -103,7 +108,7 @@ function PersonList() {
             source: 'account',
         }))
 
-    const filteredPersons = [...personRows, ...accountRows].filter((p) => {
+    const filteredPersons = [...uniquePersons, ...accountRows].filter((p) => {
         const text = (search || '').toLowerCase()
         const matchesSearch = 
             (p.firstName || '').toLowerCase().includes(text) ||

@@ -237,7 +237,7 @@ function PersonForm({ isEditing, existingPerson }: PersonFormProps) {
                             </Form.Control.Feedback>
                         </Form.Group>
 
-                        {(person.role === 'estudiante' || person.role === 'docente') && (
+                        {(person.role === 'estudiante' || person.role === 'docente' || person.role === 'paciente') && (
                             <Form.Group className="mb-4" controlId="commission">
                                 <Form.Label className="fw-semibold">
                                     Comisión asignada<span className="required-mark"> *</span>

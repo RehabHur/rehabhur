@@ -33,9 +33,12 @@ function ProgramList() {
     const [currentPage, setCurrentPage] = useState(1)
     const [actionError, setActionError] = useState<string | null>(null)
 
-    const filteredPrograms = programs.filter(p =>
-        p.name.toLowerCase().includes(search.toLowerCase())
-    )
+    const filteredPrograms = programs.filter(p => {
+    const matchesSearch = p.name.toLowerCase().includes(search.toLowerCase())
+    const isDocenteHidingDraft = user?.role === 'docente' && p.status === 'DRAFT'
+    
+    return matchesSearch && !isDocenteHidingDraft
+})
 
     const totalPages = Math.ceil(filteredPrograms.length / ITEMS_PER_PAGE)
     const startIndex = (currentPage - 1) * ITEMS_PER_PAGE
@@ -49,7 +52,7 @@ function ProgramList() {
     }
 
     const canDelete = (program: Program) => {
-        const isDeletable = program.status === 'DRAFT' || program.status === 'REJECTED'
+        const isDeletable = program.status === 'DRAFT'
         return isDeletable && (user?.role === 'admin' || isOwner(program))
     }
 
@@ -119,7 +122,9 @@ function ProgramList() {
                     const initials = (program.createdBy || '—').split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()
                     const formattedDate = new Date(program.date).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).replace('.', '')
 
-                    const lastFeedback = program.academicFeedbacks?.find(fb => fb.programStatus === 'REJECTED')
+                    const lastFeedback = program.academicFeedbacks
+                        ?.filter(fb => fb.authorRole === 'docente')
+                        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0]
 
                     return (
                         <div key={program.id} className="program-card">
@@ -144,10 +149,10 @@ function ProgramList() {
                                     </p>
                                     <p className="program-date">{formattedDate}</p>
 
-                                    {program.status === 'REJECTED' && lastFeedback && (
-                                        <div className="program-feedback">
-                                            <strong>Observación del docente:</strong>
-                                            <p>{lastFeedback.message}</p>
+                                    {lastFeedback && (
+                                        <div className="program-feedback" style={{ backgroundColor: '#fff3cd', padding: '10px', borderRadius: '5px', marginTop: '10px', borderLeft: '4px solid #ffc107' }}>
+                                            <strong style={{ color: '#664d03' }}>Observación del docente:</strong>
+                                            <p className="mb-0 mt-1" style={{ color: '#664d03' }}>{lastFeedback.message}</p>
                                         </div>
                                     )}
                                 </div>

@@ -83,18 +83,37 @@ function ProgramAssignments() {
         }
 
         const programToUpdate = programs.find(p => p.id === selectedProgram)
-        if (programToUpdate?.assignedPatients.some(p => p.patientId === selectedPatient.patientId)) {
+        const isAlreadyAssigned = programToUpdate?.assignedPatients.some(
+            p => p.patientId === selectedPatient.patientId
+        )
+
+        if (isAlreadyAssigned) {
             setError('Este paciente ya está asignado a este programa.')
             return
         }
 
         try {
             setError(null)
-            const updated = await assignPatientToProgram(selectedProgram, selectedPatient.patientId)
-
-            setPrograms(prevPrograms =>
-                prevPrograms.map(prog => prog.id === updated.id ? updated : prog)
-            )
+            await assignPatientToProgram(selectedProgram, selectedPatient.patientId)
+            
+            setPrograms((prevPrograms) => {
+                return prevPrograms.map(prog => {
+                    if (prog.id === selectedProgram) {
+                        return {
+                            ...prog,
+                            assignedPatients: [
+                                ...prog.assignedPatients,
+                                {
+                                    patientId: selectedPatient.patientId,
+                                    patientName: selectedPatient.patientName,
+                                    dni: selectedPatient.dni
+                                }
+                            ]
+                        }
+                    }
+                    return prog
+                })
+            })
 
             alert('Paciente asignado correctamente')
             setSelectedPatient(null)
@@ -178,11 +197,10 @@ function ProgramAssignments() {
                         </div>
 
                         <div className="d-flex gap-2 mt-4">
-                            <button className="btn btn-outline-secondary" onClick={() => navigate('/programs')}>Cancelar</button>
-                            <button className="btn btn-success" onClick={handleAssign}>Guardar</button>
+                            <button type="button" className="btn btn-outline-secondary" onClick={() => navigate('/programs')}>Cancelar</button>
+                            <button type="button" className="btn btn-success" onClick={handleAssign}>Guardar</button>
                         </div>
                     </div>
-
 
                     <div className="assignment-card">
                         <h3 className="widget-title mb-3">Programas vigentes</h3>
@@ -211,7 +229,6 @@ function ProgramAssignments() {
                                         </span>
                                     </div>
 
-
                                     {program.assignedPatients.length > 0 && (
                                         <div className="assigned-patients">
                                             <p className="text-muted small mb-1 mt-2">Pacientes asignados:</p>
@@ -221,7 +238,7 @@ function ProgramAssignments() {
                                                         {ap.patientName[0]}
                                                     </div>
                                                     <span className="text-dark small">{ap.patientName}</span>
-                                                    <button className="btn-remove-patient" title="Quitar" aria-label={`Quitar a ${ap.patientName}`} onClick={() => handleRemovePatient(program.id, ap.patientId)}>
+                                                    <button type="button" className="btn-remove-patient" title="Quitar" aria-label={`Quitar a ${ap.patientName}`} onClick={() => handleRemovePatient(program.id, ap.patientId)}>
                                                         <Icon name="x-lg" />
                                                     </button>
                                                 </div>

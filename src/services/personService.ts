@@ -2,7 +2,6 @@ import { BASE_URL } from '../api'
 import type { Person, PersonInput, Role } from '../types/person'
 import { apiFetch, fetchAllPages, readJson } from './http'
 
-
 const mapPerson = (data: any, defaultRole: string = 'paciente'): Person => {
     return {
         id: data.id,
@@ -11,90 +10,23 @@ const mapPerson = (data: any, defaultRole: string = 'paciente'): Person => {
         dni: data.dni || '',
         email: data.email || '',
         nationality: data.nationality || 'Argentina',
-        role: (data.role?.toLowerCase() || defaultRole) as Role,
+        role: data.role || defaultRole,
         commissionId: data.commissionId || null
     }
 }
 
-const createPersonEndpoints: Record<string, {
-    path: string
-    buildBody: (p: PersonInput) => Record<string, unknown>
-}> = {
+const createPersonEndpoints: Record<string, { path: string, buildBody: (p: PersonInput) => Record<string, unknown> }> = {
     estudiante: {
         path: '/students',
-        buildBody: (p) => ({
-            name: p.firstName,
-            last_name: p.lastName,
-            dni: p.dni,
-            email: p.email,
-            commissionId: p.commissionId || null,
-            password: p.password
-        })
+        buildBody: (p) => ({ name: p.firstName, last_name: p.lastName, dni: p.dni, email: p.email, commissionId: p.commissionId || null, password: p.password })
     },
     paciente: {
         path: '/patients',
-        buildBody: (p) => ({
-            name: p.firstName,
-            last_name: p.lastName,
-            dni: p.dni,
-            email: p.email,
-            commissionId: p.commissionId || null,
-            password: p.password
-        })
+        buildBody: (p) => ({ name: p.firstName, last_name: p.lastName, dni: p.dni, email: p.email, commissionId: p.commissionId || null, password: p.password })
     },
     docente: {
         path: '/teachers',
-        buildBody: (p) => ({
-            name: p.firstName,
-            last_name: p.lastName,
-            dni: p.dni,
-            email: p.email,
-            commissionIds: p.commissionId ? [p.commissionId] : [],
-            password: p.password
-        })
-    }
-}
-
-
-const updatePersonEndpoints: Record<string, {
-    path: string
-    buildBody: (p: Person, password?: string) => Record<string, unknown>
-}> = {
-    estudiante: {
-        path: '/students',
-        buildBody: (p, password) => ({
-            name: p.firstName,
-            last_name: p.lastName,
-            dni: p.dni,
-            email: p.email,
-            nationality: p.nationality,
-            commissionId: p.commissionId || null,
-            ...(password ? { password } : {})
-        })
-    },
-    paciente: {
-        path: '/patients',
-        buildBody: (p, password) => ({
-            name: p.firstName,
-            last_name: p.lastName,
-            dni: p.dni,
-            email: p.email,
-            nationality: p.nationality,
-            commissionId: p.commissionId || null,
-            ...(password ? { password } : {})
-        })
-    },
-    docente: {
-        path: '/teachers',
-        buildBody: (p, password) => ({
-            name: p.firstName,
-            last_name: p.lastName,
-            dni: p.dni,
-            email: p.email,
-            nationality: p.nationality,
-            commissionIds: p.commissionId ? [p.commissionId] : [],
-            ...(password ? { password } : {})
-        })
+        buildBody: (p) => ({ name: p.firstName, last_name: p.lastName, dni: p.dni, email: p.email, commissionIds: p.commissionId ? [p.commissionId] : [], password: p.password })
     }
 }
 
@@ -105,7 +37,6 @@ export async function getPersons(): Promise<Person[]> {
 
 export async function createPerson(person: PersonInput): Promise<Person> {
     const config = createPersonEndpoints[person.role as Role]
-    
     const url = config ? `${BASE_URL}${config.path}` : `${BASE_URL}/persons`
     const body = config ? config.buildBody(person) : person
 
@@ -120,17 +51,47 @@ export async function createPerson(person: PersonInput): Promise<Person> {
 }
 
 export async function updatePerson(person: Person, password?: string): Promise<Person> {
-    const config = updatePersonEndpoints[person.role as Role]
+    const config = createPersonEndpoints[person.role as Role]
+    let basePath = config ? config.path : '/persons'
     
-    const url = config ? `${BASE_URL}${config.path}/${person.id}` : `${BASE_URL}/persons/${person.id}`
-    const body = config ? config.buildBody(person, password) : { ...person, ...(password ? { password } : {}) }
+    let body: any = {
+        name: person.firstName,
+        last_name: person.lastName,
+        dni: person.dni,
+        email: person.email,
+        nationality: person.nationality,
+    }
+    if (password) body.password = password
 
+    if (person.role === 'estudiante' || person.role === 'paciente') {
+        body.commissionId = person.commissionId
+    }
+    if (person.role === 'docente' && person.commissionId) {
+        body.commissionIds = [person.commissionId]
+    }
+
+    let targetId = person.id
+
+    try {
+        const list = await fetchAllPages<any>(`${BASE_URL}${basePath}`, 'Error')
+        const realProfile = list.find((item: any) => 
+            item.email === person.email || item.dni === person.dni
+        )
+        if (realProfile) {
+            targetId = realProfile.id
+        }
+    } catch (e) {
+        console.log("No se pudo buscar el ID real, intentando con el que vino", e)
+    }
+
+    const url = `${BASE_URL}${basePath}/${targetId}`
+    
     const response = await apiFetch(url, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
     })
-    
+
     const data = await readJson<any>(response, 'No se pudo actualizar la persona')
     return mapPerson(data, person.role)
 }

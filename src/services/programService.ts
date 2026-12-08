@@ -23,8 +23,8 @@ const mapProgram = (data: any): Program => {
     return {
         ...data,
         createdBy: data.createdBy 
-    ? `${data.createdBy.firstName || data.createdBy.name || ''} ${data.createdBy.lastName || data.createdBy.last_name || ''}`.trim() 
-    : 'Estudiante',
+            ? `${data.createdBy.firstName || data.createdBy.name || ''} ${data.createdBy.lastName || data.createdBy.last_name || ''}`.trim() 
+            : 'Estudiante',
         assignedPatients: data.assignments ? data.assignments.map((a: any) => ({
             patientId: a.patient.id,
             patientName: `${a.patient.name} ${a.patient.last_name}`,
@@ -58,14 +58,14 @@ export async function assignPatientToProgram(programId: number, patientId: numbe
     })
 
     const data = await readJson<any>(response, 'No se pudo asignar el paciente')
-    return mapProgram(data)
+    return mapProgram(data) 
 }
 
 export async function removePatientFromProgram(programId: number, patientId: number): Promise<Program> {
-    const response = await apiFetch(`${BASE_URL}/programs/${programId}//assign/${patientId}`, {
+    const response = await apiFetch(`${BASE_URL}/programs/${programId}/assign/${patientId}`, {
         method: 'DELETE',
     })
-
+    
     const data = await readJson<any>(response, 'No se pudo desasignar al paciente')
     return mapProgram(data)
 }
@@ -108,18 +108,11 @@ export async function deleteProgram(id: number): Promise<void> {
     await readJson<void>(response, 'No se pudo eliminar el programa')
 }
 
-// export async function getProgramsByStudent(studentId: number, status?: string): Promise<Program[]> {
-//     let url = `${BASE_URL}/programs?studentId=${studentId}`
-//     if (status) url += `&status=${status}`
-    
-//     return fetchAllPages<Program>(url, 'No se pudieron obtener los programas del estudiante')
-// }
-
 export async function updateProgramStatus(programId: number, status: ProgramStatus, message?: string): Promise<Program> {
     const response = await apiFetch(`${BASE_URL}/programs/${programId}/status`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status, message }),
+        body: JSON.stringify({ status, message, feedback: message, programStatus: status}),
     })
     const data = await readJson<any>(response, 'No se pudo actualizar el estado del programa')
     return mapProgram(data)

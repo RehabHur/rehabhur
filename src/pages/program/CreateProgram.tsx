@@ -148,7 +148,6 @@ function ProgramForm({ isEditing, existingProgram }: ProgramFormProps) {
             setSubmitError(null)
 
             if (isEditing && existingProgram) {
-                // En update, mapeamos los exercises de vuelta para que el service sepa qué hacer
                 const mappedExercises = program.exercises.map(e => {
                     const original = exercises.find(ex => ex.id === e.exerciseId)
                     return {
@@ -158,6 +157,7 @@ function ProgramForm({ isEditing, existingProgram }: ProgramFormProps) {
                         repetitions: e.repetitions
                     }
                 })
+                
                 await updateProgram({
                     ...existingProgram,
                     ...input,
