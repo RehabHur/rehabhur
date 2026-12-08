@@ -16,6 +16,7 @@ import EvaluateProgram from './pages/commission/EvaluateProgram'
 import PatientProgramList from './pages/patient/PatientProgramList'
 import PatientProgramDetail from './pages/patient/PatientProgramDetail'
 import PatientSession from './pages/patient/PatientSession'
+import RequireRole from './components/RequireRole'
 
 function App() {
     return (
@@ -26,25 +27,33 @@ function App() {
                 <Route path="/" element={<Home />} />
 
                 <Route path="/exercises" element={<ExerciseList />} />
-                <Route path="/exercises/new" element={<CreateExercise />} />
-                <Route path="/exercises/:id/edit" element={<CreateExercise />} />
 
+                <Route element={<RequireRole roles={['admin']} />}>
+                    <Route path="/exercises/new" element={<CreateExercise />} />
+                    <Route path="/exercises/:id/edit" element={<CreateExercise />} />
+                    <Route path="/persons" element={<PersonList />} />
+                    <Route path="/persons/new" element={<CreatePerson />} />
+                    <Route path="/persons/:id/edit" element={<CreatePerson />} />
+                </Route>
 
-                <Route path="/persons" element={<PersonList />} />
-                <Route path="/persons/new" element={<CreatePerson />} />
-                <Route path="/persons/:id/edit" element={<CreatePerson />} />
+                <Route element={<RequireRole roles={['admin', 'docente']} />}>
+                    <Route path="/commisions" element={<CommissionList />} />
+                    <Route path="/commissions/:commissionId/student/:studentId" element={<StudentDetail />} />
+                </Route>
 
-
-                <Route path="/commisions" element={<CommissionList />} />
-                <Route path="/commissions/:commissionId/student/:studentId" element={<StudentDetail />} />
-                <Route path="/commissions/:commissionId/student/:studentId/evaluate/:programId" element={<EvaluateProgram />} />
-
+                <Route element={<RequireRole roles={['admin', 'docente']} />}>
+                    <Route path="/commissions/:commissionId/student/:studentId/evaluate/:programId" element={<EvaluateProgram />} />
+                    <Route path="/programs/:id/evaluate" element={<EvaluateProgram />} />
+                </Route>
 
                 <Route path="/programs" element={<ProgramList />} />
-                <Route path="/programs/new" element={<CreateProgram />} />
-                <Route path="/programs/:id/edit" element={<CreateProgram />} />
-                <Route path="/programs/:id/assign" element={<ProgramAssignments />} />
-                <Route path="/programs/:id/evaluate" element={<EvaluateProgram />} />
+                <Route element={<RequireRole roles={['admin', 'docente', 'estudiante']} />}>
+                    <Route path="/programs/new" element={<CreateProgram />} />
+                    <Route path="/programs/:id/edit" element={<CreateProgram />} />
+                </Route>
+                <Route element={<RequireRole roles={['estudiante']} />}>
+                    <Route path="/programs/:id/assign" element={<ProgramAssignments />} />
+                </Route>
 
 
                 <Route path="/patient-programs" element={<PatientProgramList />} />

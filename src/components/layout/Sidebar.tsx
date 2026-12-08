@@ -75,7 +75,7 @@ function Sidebar() {
                         Programas
                     </NavLink>
 
-                    {(user?.role === 'admin' || user?.role === 'docente') && (
+                    {user?.role === 'admin' && (
                         <NavLink
                             to="/persons"
                             className={({ isActive }) =>

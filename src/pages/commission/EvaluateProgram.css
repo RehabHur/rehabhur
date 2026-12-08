@@ -91,6 +91,24 @@
     padding-top: 24px;
 }
 
+.evaluate-feedback {
+    border-top: 1px solid #f0f4f4;
+    padding-top: 24px;
+}
+
+.evaluate-feedback .form-control {
+    border-color: #d8e2e4;
+    border-radius: 8px;
+    font-size: 14px;
+    min-height: 100px;
+    resize: vertical;
+}
+
+.evaluate-feedback .form-control:focus {
+    border-color: #159b86;
+    box-shadow: 0 0 0 0.2rem rgba(21, 155, 134, 0.13);
+}
+
 /* Responsive */
 @media (max-width: 768px) {
     .evaluate-info-grid {
@@ -109,5 +127,13 @@
 
     .evaluate-actions button {
         width: 100%;
+    }
+
+    .evaluate-feedback {
+        padding-top: 16px;
+    }
+
+    .evaluate-feedback .form-control {
+        min-height: 80px;
     }
 }

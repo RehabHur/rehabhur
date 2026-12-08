@@ -14,11 +14,13 @@ function Home() {
     const { persons, loading: personsLoading, error: personsError } = usePersons()
     const { programs, loading: programsLoading, error: programsError } = usePrograms()
 
+
     if (user?.role === 'paciente') return <PatientHome />
 
-    const isStaff = user?.role === 'admin' || user?.role === 'docente'
+    const isAdmin = user?.role === 'admin'
+
     const displayedExercises = exercises.slice(0, 2)
-    const displayedPersons = isStaff ? persons.slice(0, 2) : []
+    const displayedPersons = isAdmin ? persons.slice(0, 2) : []
     const totalPacientes = persons.filter(p => p.role === 'paciente').length
 
     const countLabel = (loading: boolean, error: string | null, count: number) =>
@@ -37,7 +39,7 @@ function Home() {
             </header>
 
             <div className="home-kpi-grid">
-                {isStaff && (
+                {isAdmin && (
                     <div className="kpi-card">
                         <div>
                             <p className="kpi-title">Personas registradas</p>
@@ -50,7 +52,7 @@ function Home() {
                     </div>
                 )}
 
-                {isStaff && (
+                {isAdmin && (
                     <div className="kpi-card">
                         <div>
                             <p className="kpi-title">Pacientes registrados</p>
@@ -133,28 +135,28 @@ function Home() {
                         </div>
                         <div className="activity-list">
                             {displayedPersons.map((person) => (
-                                    <div className="activity-item" key={`person-${person.id}`}>
-                                        <span className="activity-dot bg-primary"></span>
-                                            <div>
-                                                <p className="activity-title">Persona registrada</p>
-                                                <p className="activity-desc">Se registró a {person.firstName} {person.lastName} como {person.role}</p>
-                                            </div>
+                                <div className="activity-item" key={`person-${person.id}`}>
+                                    <span className="activity-dot bg-primary"></span>
+                                    <div>
+                                        <p className="activity-title">Persona registrada</p>
+                                        <p className="activity-desc">Se registró a {person.firstName} {person.lastName} como {person.role}</p>
                                     </div>
-                                ))}
+                                </div>
+                            ))}
 
                             {displayedExercises.map((exercise) => (
-                                    <div className="activity-item" key={`exercise-${exercise.id}`}>
-                                        <span className="activity-dot bg-primary"></span>
-                                            <div>
-                                                <p className="activity-title">Ejercicio disponible</p>
-                                                <p className="activity-desc">"{exercise.name}" está en la biblioteca</p>
-                                            </div>
+                                <div className="activity-item" key={`exercise-${exercise.id}`}>
+                                    <span className="activity-dot bg-primary"></span>
+                                    <div>
+                                        <p className="activity-title">Ejercicio disponible</p>
+                                        <p className="activity-desc">"{exercise.name}" está en la biblioteca</p>
                                     </div>
-                                ))}
-                                
+                                </div>
+                            ))}
+
                             {displayedPersons.length === 0 && displayedExercises.length === 0 && (
-                                    <p className="text-muted small text-center py-3">No hay registros para mostrar.</p>
-                                )}
+                                <p className="text-muted small text-center py-3">No hay registros para mostrar.</p>
+                            )}
                         </div>
                     </div>
                 </div>

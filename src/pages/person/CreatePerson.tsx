@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useState, type SubmitEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import Card from 'react-bootstrap/Card'
@@ -10,6 +11,9 @@ import Alert from 'react-bootstrap/Alert'
 import type { Person, Role } from '../../types/person'
 import { usePersons } from '../../context/usePersons'
 import { getErrorMessage } from '../../services/http'
+import { getCommissions } from '../../services/commissionService'
+import type { Commission } from '../../types/commision'
+
 import '../exercise/CreateExercise.css'
 
 const initialPerson: Person = {
@@ -37,6 +41,27 @@ function PersonForm({ isEditing, existingPerson }: PersonFormProps) {
     const [submitError, setSubmitError] = useState<string | null>(null)
     const [submitting, setSubmitting] = useState(false)
 
+    const [commissions, setCommissions] = useState<Commission[]>([])
+    const [selectedCommissionId, setSelectedCommissionId] = useState('')
+
+    useEffect(() => {
+        async function loadCommissions() {
+            try {
+                const data = await getCommissions()
+                setCommissions(data)
+            } catch (error) {
+                console.error('Error al cargar comisiones', error)
+            }
+        }
+        loadCommissions()
+    }, [])
+
+    useEffect(() => {
+        if (isEditing && existingPerson?.commissionId) {
+            setSelectedCommissionId(String(existingPerson.commissionId))
+        }
+    }, [isEditing, existingPerson])
+
     const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault()
         const form = event.currentTarget
@@ -52,7 +77,11 @@ function PersonForm({ isEditing, existingPerson }: PersonFormProps) {
             setSubmitting(true)
 
             if (isEditing && existingPerson) {
-                await updatePerson({ ...person, id: existingPerson.id }, password || undefined)
+                await updatePerson({ 
+                    ...person, 
+                    id: existingPerson.id,
+                    commissionId: selectedCommissionId ? Number(selectedCommissionId) : null
+                }, password || undefined)
             } else {
                 await addPerson({
                     firstName: person.firstName,
@@ -62,6 +91,7 @@ function PersonForm({ isEditing, existingPerson }: PersonFormProps) {
                     nationality: person.nationality,
                     role: person.role,
                     password,
+                    commissionId: selectedCommissionId ? Number(selectedCommissionId) : null,
                 })
             }
 
@@ -149,6 +179,7 @@ function PersonForm({ isEditing, existingPerson }: PersonFormProps) {
                                         value={person.role}
                                         onChange={(e) => setPerson({ ...person, role: e.target.value as Role })}
                                         required
+                                        disabled={isEditing} // El rol no suele cambiarse en edición
                                     >
                                         <option value="paciente">Paciente</option>
                                         <option value="estudiante">Estudiante</option>
@@ -205,6 +236,29 @@ function PersonForm({ isEditing, existingPerson }: PersonFormProps) {
                                 Ingresá una contraseña de al menos 8 caracteres con letras y números.
                             </Form.Control.Feedback>
                         </Form.Group>
+
+                        {(person.role === 'estudiante' || person.role === 'docente' || person.role === 'paciente') && (
+                            <Form.Group className="mb-4" controlId="commission">
+                                <Form.Label className="fw-semibold">
+                                    Comisión asignada<span className="required-mark"> *</span>
+                                </Form.Label>
+                                <Form.Select
+                                    value={selectedCommissionId}
+                                    onChange={(e) => setSelectedCommissionId(e.target.value)}
+                                    required
+                                >
+                                    <option value="">Seleccioná una comisión</option>
+                                    {commissions.map((c) => (
+                                        <option key={c.id} value={c.id}>
+                                            {c.name} - {c.turno} ({c.cuatrimestre}° Cuatrimestre)
+                                        </option>
+                                    ))}
+                                </Form.Select>
+                                <Form.Control.Feedback type="invalid">
+                                    Seleccioná una comisión.
+                                </Form.Control.Feedback>
+                            </Form.Group>
+                        )}
 
                         <div className="exercise-actions d-flex justify-content-end gap-3">
                             <Button type="button" variant="outline-secondary" onClick={handleCancel}>

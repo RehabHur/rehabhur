@@ -8,6 +8,15 @@ export type StudentProfile = {
     email: string
     dni: string
     commissionId: number | null
+    patients?: PatientProfile[]
+}
+
+export type PatientProfile = {
+    id: number
+    name: string
+    last_name: string
+    email: string
+    dni: string
 }
 
 export async function getStudents(commissionId?: number): Promise<StudentProfile[]> {
@@ -18,4 +27,27 @@ export async function getStudents(commissionId?: number): Promise<StudentProfile
 export async function getStudentById(id: number): Promise<StudentProfile> {
     const response = await apiFetch(`${BASE_URL}/students/${id}`)
     return readJson<StudentProfile>(response, 'No se pudo obtener el estudiante')
+}
+
+export async function assignPatientsToStudent(id: number, patientIds: number[]): Promise<StudentProfile> {
+    const response = await apiFetch(`${BASE_URL}/students/${id}/patients`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ patientIds }),
+    })
+    return readJson<StudentProfile>(response, 'No se pudieron asignar los pacientes')
+}
+
+export async function removePatientsFromStudent(id: number, patientIds: number[]): Promise<StudentProfile> {
+    const response = await apiFetch(`${BASE_URL}/students/${id}/patients`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ patientIds }),
+    })
+    return readJson<StudentProfile>(response, 'No se pudieron quitar los pacientes')
+}
+
+export async function getMyPatients(): Promise<PatientProfile[]> {
+    const response = await apiFetch(`${BASE_URL}/students/me/patients`)
+    return readJson<PatientProfile[]>(response, 'No se pudieron obtener tus pacientes')
 }

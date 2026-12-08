@@ -31,6 +31,8 @@ export type Program = {
     date: string
     exercises: ProgramExercise[]
     assignedPatients: PatientAssignment[]
+    studentId?: number
+    academicFeedbacks?: ProgramAcademicFeedback[] // Observaciones del docente al rechazar el programa para la comunicacion con el estudiante
     student?: { id: number; name: string; last_name: string } | null
 }
 
@@ -38,6 +40,7 @@ export type ProgramInput = {
     name: string
     difficulty: Difficulty
     date: string
+    exercises: ProgramExerciseInput[]
 }
 
 export type ProgramExerciseInput = {
@@ -54,5 +57,17 @@ export type ProgramClinicalComment = {
     authorName: string
     authorLastName: string
     message: string
+    createdAt: string
+}
+export type ProgramAcademicFeedback = {
+    id: number
+    programId: number
+    studentId: number
+    teacherId: number | null
+    teacherName: string | null
+    teacherLastName: string | null
+    authorRole: 'admin' | 'docente' | 'estudiante' | 'paciente'
+    programStatus: ProgramStatus | null
+    message: string | null
     createdAt: string
 }
