@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import Tab from 'react-bootstrap/Tab'
 import Tabs from 'react-bootstrap/Tabs'
 import Alert from 'react-bootstrap/Alert'
-import { getCommissions } from '../../services/commissionService'
+import { createCommission, getCommissions } from '../../services/commissionService'
 import { getStudents, type StudentProfile } from '../../services/studentService'
 import { getErrorMessage } from '../../services/http'
 import type { Commission } from '../../types/commision'
@@ -52,6 +52,13 @@ function CommissionList() {
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
     const [activeTab, setActiveTab] = useState<string>('')
+    const [showForm, setShowForm] = useState(false)
+    const [newCommission, setNewCommission] = useState({ 
+        name: '', 
+        year: new Date().getFullYear(), 
+        turno: 'Mañana', 
+        cuatrimestre: 1 
+    })
 
     useEffect(() => {
         let cancelled = false
@@ -88,6 +95,22 @@ function CommissionList() {
         navigate(`/commissions/${commissionId}/student/${studentId}`)
     }
 
+    const handleCreateCommission = async () => {
+        if (!newCommission.name.trim()) {
+            alert('Por favor, ingresá un nombre para la comisión.');
+            return;
+        }
+        try {
+            await createCommission(newCommission);
+            alert('Comisión creada correctamente');
+            setShowForm(false);
+            setNewCommission({ name: '', year: new Date().getFullYear(), turno: 'Mañana', cuatrimestre: 1 });
+            window.location.reload(); 
+        } catch (error) {
+            alert(getErrorMessage(error, 'Error al crear la comisión'));
+        }
+    }
+
     if (loading) return <p className="library-state">Cargando comisiones...</p>
 
     return (
@@ -97,9 +120,67 @@ function CommissionList() {
                     <h1 className="exercise-title">Mis Comisiones</h1>
                     <p className="home-subtitle">Seleccioná una comisión para ver los estudiantes a cargo.</p>
                 </div>
+                <button className="btn btn-success" onClick={() => setShowForm(!showForm)}>
+                    {showForm ? 'Cancelar' : '+ Nueva Comisión'}
+                </button>
             </header>
 
             {error && <Alert variant="danger">{error}</Alert>}
+
+            {showForm && (
+                <div className="card p-4 mb-4" style={{ backgroundColor: '#fff' }}>
+                    <h3 className="mb-3">Nueva Comisión</h3>
+                    <div className="row">
+                        <div className="col-md-6 mb-3">
+                            <label className="form-label">Nombre de la comisión</label>
+                            <input 
+                                type="text" 
+                                className="form-control" 
+                                value={newCommission.name} 
+                                onChange={e => setNewCommission({...newCommission, name: e.target.value})} 
+                                placeholder="Ej: Comisión 2026 - Mañana" 
+                            />
+                        </div>
+                        <div className="col-md-2 mb-3">
+                            <label className="form-label">Año</label>
+                            <input 
+                                type="number" 
+                                className="form-control" 
+                                value={newCommission.year} 
+                                onChange={e => setNewCommission({...newCommission, year: Number(e.target.value)})} 
+                            />
+                        </div>
+                        <div className="col-md-2 mb-3">
+                            <label className="form-label">Turno</label>
+                            <select 
+                                className="form-select" 
+                                value={newCommission.turno} 
+                                onChange={e => setNewCommission({...newCommission, turno: e.target.value})}
+                            >
+                                <option value="Mañana">Mañana</option>
+                                <option value="Tarde">Tarde</option>
+                                <option value="Noche">Noche</option>
+                            </select>
+                        </div>
+                        <div className="col-md-2 mb-3">
+                            <label className="form-label">Cuatrimestre</label>
+                            <select 
+                                className="form-select" 
+                                value={newCommission.cuatrimestre} 
+                                onChange={e => setNewCommission({...newCommission, cuatrimestre: Number(e.target.value)})}
+                            >
+                                <option value={1}>1°</option>
+                                <option value={2}>2°</option>
+                                <option value={3}>Verano</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <button className="btn btn-success" onClick={handleCreateCommission}>Guardar Comisión</button>
+                    </div>
+                </div>
+            )}
+
 
             {commissions.length === 0 && unassigned.length === 0 ? (
                 <p className="text-muted">No hay comisiones ni estudiantes creados.</p>
@@ -153,4 +234,4 @@ function CommissionList() {
     )
 }
 
-export default CommissionList
+export default CommissionList;
