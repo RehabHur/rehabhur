@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { usePrograms } from '../../context/usePrograms'
 import { useAuth } from '../../context/useAuth'
+import Tab from 'react-bootstrap/Tab'
+import Tabs from 'react-bootstrap/Tabs'
 import { updateProgramStatus, getProgramFeedbacks } from '../../services/programService'
 import { getErrorMessage } from '../../services/http'
 import { Icon } from '../../components/Icon'
@@ -24,15 +26,29 @@ const statusBadges: Record<ProgramStatus, string> = {
     REJECTED: 'bg-danger',
 }
 
+function getInitialTab(role: string | undefined): ProgramStatus {
+    if (role === 'estudiante') return 'DRAFT'
+    return 'PENDING'
+}
+
 function ProgramList() {
     const { programs, loading, error, removeProgram, setPrograms } = usePrograms()
     const { user } = useAuth()
     const navigate = useNavigate()
+    const [searchParams, setSearchParams] = useSearchParams()
 
     const [search, setSearch] = useState('')
     const [currentPage, setCurrentPage] = useState(1)
     const [actionError, setActionError] = useState<string | null>(null)
     const [feedbacks, setFeedbacks] = useState<Record<number, any[]>>({})
+
+    const [activeTab, setActiveTab] = useState<ProgramStatus>(() => {
+        const tabFromUrl = searchParams.get('status')
+        if (tabFromUrl && ['DRAFT', 'PENDING', 'APPROVED', 'REJECTED'].includes(tabFromUrl)) {
+            return tabFromUrl as ProgramStatus
+        }
+        return getInitialTab(user?.role)
+    })
 
     useEffect(() => {
         if (user?.role !== 'estudiante') return
@@ -49,11 +65,12 @@ function ProgramList() {
     }, [programs, user])
 
     const filteredPrograms = programs.filter(p => {
-    const matchesSearch = p.name.toLowerCase().includes(search.toLowerCase())
-    const isDocenteHidingDraft = user?.role === 'docente' && p.status === 'DRAFT'
+        const matchesSearch = p.name.toLowerCase().includes(search.toLowerCase())
+        const isDocenteHidingDraft = user?.role === 'docente' && p.status === 'DRAFT'
+        const matchesTab = p.status === activeTab
     
-    return matchesSearch && !isDocenteHidingDraft
-})
+        return matchesSearch && !isDocenteHidingDraft && matchesTab
+    })
 
     const totalPages = Math.ceil(filteredPrograms.length / ITEMS_PER_PAGE)
     const startIndex = (currentPage - 1) * ITEMS_PER_PAGE
@@ -105,6 +122,18 @@ function ProgramList() {
         }
     }
 
+    const handleTabChange = (key: string | null) => {
+        if (key === null) return
+        const status = key as ProgramStatus
+        setActiveTab(status)
+        setSearchParams((prev) => {
+            const next = new URLSearchParams(prev)
+            next.set('status', status)
+            return next
+        }, { replace: true })
+        setCurrentPage(1)
+    }
+
     if (loading) return <section className="exercise-page"><p className="library-state">Cargando programas...</p></section>
     if (error) return <section className="exercise-page"><p className="library-state library-state-error">{error}</p></section>
 
@@ -130,6 +159,20 @@ function ProgramList() {
                     onChange={(e) => { setSearch(e.target.value); setCurrentPage(1); }}
                 />
             </div>
+
+            <Tabs
+                activeKey={activeTab}
+                onSelect={handleTabChange}
+                className="mb-4 custom-tabs"
+            >
+                {/* Solo el estudiante (y admin) ven Borradores */}
+                {(user?.role === 'estudiante' || user?.role === 'admin') && (
+                    <Tab eventKey="DRAFT" title="Borradores" />
+                )}
+                <Tab eventKey="PENDING" title="Pendientes" />
+                <Tab eventKey="REJECTED" title="Rechazados" />
+                <Tab eventKey="APPROVED" title="Aprobados" />
+            </Tabs>
 
             {actionError && <p className="library-state library-state-error">{actionError}</p>}
 
@@ -172,6 +215,27 @@ function ProgramList() {
                                                     </p>
                                                 ))
                                             }
+                                            
+                                            {user?.role === 'estudiante' && program.status === 'REJECTED' && (
+                                                <button 
+                                                    type="button" 
+                                                    className="btn btn-sm btn-outline-warning mt-3"
+                                                    onClick={async () => {
+                                                        const msg = prompt("Escribí tu respuesta al docente (esto lo enviará de nuevo a revisión):");
+                                                        if (msg && msg.trim()) {
+                                                            try {
+                                                                await updateProgramStatus(program.id, 'PENDING', msg);
+                                                                alert("Respuesta enviada y programa enviado a revisión.");
+                                                                window.location.reload(); 
+                                                            } catch (e) {
+                                                                alert("Error al enviar la respuesta.");
+                                                            }
+                                                        }
+                                                    }}
+                                                >
+                                                    Responder y reenviar a evaluación
+                                                </button>
+                                            )}
                                         </div>
                                     )}
                                 </div>
@@ -182,20 +246,22 @@ function ProgramList() {
                                         + Asignar paciente
                                     </Link>
                                 )}
+                                
+                                {canSubmit(program) && (
+                                    <button type="button" className="library-btn library-btn-edit" onClick={() => handleSendToReview(program.id)}>
+                                        Enviar a revisión
+                                    </button>
+                                )}
+                                
                                 <div className="program-btns">
-                                    {canSubmit(program) && (
-                                        <button type="button" className="library-btn library-btn-edit" onClick={() => handleSendToReview(program.id)}>
-                                            Enviar a revisión
-                                        </button>
-                                    )}
                                     {canEvaluate(program) && (
-                                        <button type="button" className="library-btn library-btn-edit" onClick={() => navigate(`/programs/${program.id}/evaluate`)}>
-                                            Evaluar
-                                        </button>
+                                        <button type="button" className="library-btn library-btn-edit" onClick={() => navigate(`/programs/${program.id}/evaluate`)}>Evaluar</button>
                                     )}
+
                                     {canEdit(program)&& (
                                         <button type="button" className="library-btn library-btn-edit" onClick={() => navigate(`/programs/${program.id}/edit`)}>Editar</button>
                                     )}
+
                                     {canDelete(program)&& (
                                         <button type="button" className="library-btn library-btn-delete" onClick={() => handleDelete(program.id)}>Eliminar</button>
                                     )}

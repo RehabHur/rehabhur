@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import Alert from 'react-bootstrap/Alert'
-import { getProgramById, updateProgramStatus } from '../../services/programService'
+import { getProgramById, getProgramFeedbacks, updateProgramStatus } from '../../services/programService'
 import { getErrorMessage } from '../../services/http'
 import { usePrograms } from '../../context/usePrograms'
 import type { Program } from '../../types/program'
@@ -24,6 +24,7 @@ function EvaluateProgram() {
     const [error, setError] = useState<string | null>(null)
     const [submitting, setSubmitting] = useState(false)
     const [feedback, setFeedback] = useState('')
+    const [feedbacks, setFeedbacks] = useState<any[]>([])
 
     useEffect(() => {
         let cancelled = false
@@ -33,6 +34,11 @@ function EvaluateProgram() {
                 setError(null)
                 const data = await getProgramById(Number(programId))
                 if (!cancelled) setProgram(data)
+                
+                const fbData = await getProgramFeedbacks(Number(programId))
+                if (!cancelled) {
+                    setFeedbacks(fbData.filter((fb: any) => fb.message && fb.message.trim().length > 0))
+                }
             } catch (error) {
                 if (!cancelled) {
                     setError(getErrorMessage(error, 'No se pudo cargar el programa.'))
@@ -146,17 +152,24 @@ function EvaluateProgram() {
                     </div>
                 </div>
 
-                {program.academicFeedbacks && program.academicFeedbacks.length > 0 && (
+                {feedbacks.length > 0 && (
                     <div className="evaluate-feedback mb-4">
                         <h3 className="evaluate-subtitle">Historial de observaciones</h3>
-                        <ul className="list-unstyled">
-                            {program.academicFeedbacks.map(fb => (
-                                <li key={fb.id} className="mb-2 p-3 bg-light rounded">
-                                    <strong>{fb.teacherName} {fb.teacherLastName}</strong> - {formatDate(fb.createdAt)}
-                                    <p className="mb-0 mt-1">{fb.message}</p>
-                                </li>
+                        <div style={{ backgroundColor: '#fff3cd', padding: '15px', borderRadius: '8px', borderLeft: '4px solid #ffc107',marginTop: '10px'}}>
+                            {feedbacks.map(fb => (
+                                <div key={fb.id} className="mb-3 pb-3" style={{ borderBottom: '1px solid #ffe69c' }}>
+                                    <div className="d-flex justify-content-between align-items-center mb-1">
+                                        <strong style={{ color: '#664d03', textTransform: 'capitalize' }}>
+                                            {fb.authorRole === 'estudiante' ? 'Estudiante' : 'Docente'}
+                                        </strong>
+                                        <small className="text-muted" style={{ fontSize: '12px' }}>
+                                            {formatDate(fb.createdAt)}
+                                        </small>
+                                    </div>
+                                    <p className="mb-0" style={{ color: '#664d03' }}>{fb.message}</p>
+                                </div>
                             ))}
-                        </ul>
+                        </div>
                     </div>
                 )}
 

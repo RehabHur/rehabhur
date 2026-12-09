@@ -40,6 +40,12 @@ export async function getProgramById(id: number): Promise<Program> {
     return mapProgram(data)
 }
 
+export async function getProgramFeedbacks(programId: number): Promise<any[]> {
+    const response = await apiFetch(`${BASE_URL}/programs/${programId}/feedback`)
+    const data = await readJson<{ data: any[] }>(response, 'No se pudo obtener la observación')
+    return data.data
+}
+
 export async function assignPatientToProgram(programId: number, patientId: number): Promise<Program> {
     const response = await apiFetch(`${BASE_URL}/programs/${programId}/assign`, {
         method: 'POST',
@@ -108,10 +114,4 @@ export async function updateProgramStatus(programId: number, status: ProgramStat
     })
     const data = await readJson<any>(response, 'No se pudo actualizar el estado del programa')
     return mapProgram(data)
-}
-
-export async function getProgramFeedbacks(programId: number): Promise<any[]> {
-    const response = await apiFetch(`${BASE_URL}/programs/${programId}/feedback`)
-    const data = await readJson<{ data: any[] }>(response, 'No se pudieron obtener los comentarios')
-    return data.data
 }
