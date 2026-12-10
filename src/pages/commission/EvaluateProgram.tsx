@@ -6,6 +6,8 @@ import { getErrorMessage } from '../../services/http'
 import { usePrograms } from '../../context/usePrograms'
 import type { Program } from '../../types/program'
 import './EvaluateProgram.css'
+import { ToastNotification, type ToastData } from '../../components/ToastNotification'
+import { Modal } from 'react-bootstrap'
 
 function formatDate(value: string): string {
     const date = new Date(value)
@@ -22,6 +24,11 @@ function EvaluateProgram() {
     const [program, setProgram] = useState<Program | null>(null)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
+
+    const [showConfirmModal, setShowConfirmModal] = useState(false)
+    const [pendingStatus, setPendingStatus] = useState<'APPROVED' | 'REJECTED' | null>(null)
+    const [toast, setToast] = useState<ToastData>({ show: false, message: '', type: 'success' })
+
     const [submitting, setSubmitting] = useState(false)
     const [feedback, setFeedback] = useState('')
     const [feedbacks, setFeedbacks] = useState<any[]>([])
@@ -62,18 +69,38 @@ function EvaluateProgram() {
             return
         }
 
-        const action = status === 'APPROVED' ? 'aprobar' : 'rechazar'
-        if (!window.confirm(`¿Estás seguro que querés ${action} este programa?`)) return
+        setPendingStatus(status)
+        setShowConfirmModal(true)
+    }
+
+    const confirmStatusChange = async () => {
+        if (!program || !pendingStatus) return
+        
+        const action = pendingStatus === 'APPROVED' ? 'aprobar' : 'rechazar'
 
         try {
             setSubmitting(true)
             setError(null)
-            const updated = await updateProgramStatus(program.id, status, status === 'REJECTED' ? feedback : undefined)
+            const updated = await updateProgramStatus(
+                program.id, 
+                pendingStatus, 
+                pendingStatus === 'REJECTED' ? feedback : undefined
+            )
             setPrograms((prev) => prev.map((item) => (item.id === updated.id ? updated : item)))
-            alert(status === 'APPROVED' ? 'Programa aprobado' : 'Programa rechazado')
-            navigate(-1)
+            
+            setShowConfirmModal(false)
+            setToast({ 
+                show: true, 
+                message: pendingStatus === 'APPROVED' ? 'Programa aprobado correctamente' : 'Programa rechazado correctamente', 
+                type: 'success' 
+            })
+            
+            // Delay para que el usuario vea el toast
+            setTimeout(() => navigate(-1), 1000)
+            
         } catch (error) {
             setError(getErrorMessage(error, `No se pudo ${action} el programa.`))
+            setShowConfirmModal(false)
         } finally {
             setSubmitting(false)
         }
@@ -210,6 +237,36 @@ function EvaluateProgram() {
                     </Alert>
                 )}
             </div>
+
+            <Modal show={showConfirmModal} onHide={() => setShowConfirmModal(false)} centered>
+                <Modal.Header closeButton>
+                    <Modal.Title>
+                        {pendingStatus === 'APPROVED' ? 'Aprobar programa' : 'Rechazar programa'}
+                    </Modal.Title>
+                </Modal.Header>
+                <Modal.Body>
+                    ¿Estás seguro que querés {pendingStatus === 'APPROVED' ? 'aprobar' : 'rechazar'} este programa?
+                    {pendingStatus === 'REJECTED' && (
+                        <div className="mt-2 p-2 bg-light rounded border">
+                            <strong>Observación:</strong> "{feedback}"
+                        </div>
+                    )}
+                </Modal.Body>
+                <Modal.Footer>
+                    <button className="btn btn-secondary" onClick={() => setShowConfirmModal(false)} disabled={submitting}>
+                        Cancelar
+                    </button>
+                    <button 
+                        className={`btn ${pendingStatus === 'APPROVED' ? 'btn-success' : 'btn-danger'}`} 
+                        onClick={confirmStatusChange}
+                        disabled={submitting}
+                    >
+                        {submitting ? 'Procesando...' : (pendingStatus === 'APPROVED' ? 'Sí, aprobar' : 'Sí, rechazar')}
+                    </button>
+                </Modal.Footer>
+            </Modal>
+
+            <ToastNotification data={toast} onClose={() => setToast({ ...toast, show: false })} />
         </section>
     )
 }

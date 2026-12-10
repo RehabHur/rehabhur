@@ -9,6 +9,9 @@ import { getErrorMessage } from '../../services/http'
 import { Icon } from '../../components/Icon'
 import type { Program, ProgramStatus } from '../../types/program'
 import './ProgramList.css'
+import { ToastNotification, type ToastData } from '../../components/ToastNotification'
+import { Modal } from 'react-bootstrap'
+import { ReplyModal } from '../../components/ReplyModal'
 
 const ITEMS_PER_PAGE = 6
 
@@ -41,6 +44,12 @@ function ProgramList() {
     const [currentPage, setCurrentPage] = useState(1)
     const [actionError, setActionError] = useState<string | null>(null)
     const [feedbacks, setFeedbacks] = useState<Record<number, any[]>>({})
+
+    const [showDeleteModal, setShowDeleteModal] = useState(false)
+    const [programToDelete, setProgramToDelete] = useState<number | null>(null)
+    const [showReplyModal, setShowReplyModal] = useState(false)
+    const [programToReply, setProgramToReply] = useState<number | null>(null)
+    const [toast, setToast] = useState<ToastData>({ show: false, message: '', type: 'success' })
 
     const [activeTab, setActiveTab] = useState<ProgramStatus>(() => {
         const tabFromUrl = searchParams.get('status')
@@ -102,13 +111,23 @@ function ProgramList() {
         return program.status === 'PENDING' && (user?.role === 'docente' || user?.role === 'admin')
     }
 
-    const handleDelete = async (id: number) => {
-        if (!window.confirm('¿Seguro que querés eliminar este programa?')) return
+
+    const handleDeleteClick = (id: number) => {
+        setProgramToDelete(id)
+        setShowDeleteModal(true)
+    }
+
+    const confirmDelete = async () => {
+        if (!programToDelete) return
         try {
             setActionError(null)
-            await removeProgram(id)
+            await removeProgram(programToDelete)
+            setShowDeleteModal(false)
+            setToast({ show: true, message: 'Programa eliminado correctamente', type: 'success' })
         } catch (error) {
             setActionError(getErrorMessage(error, 'No se pudo eliminar el programa.'))
+            setShowDeleteModal(false)
+            setToast({ show: true, message: 'Error al eliminar el programa', type: 'danger' })
         }
     }
 
@@ -117,8 +136,20 @@ function ProgramList() {
             setActionError(null)
             const updated = await updateProgramStatus(id, 'PENDING')
             setPrograms((prev) => prev.map((p) => (p.id === updated.id ? updated : p)))
+            setToast({ show: true, message: 'Programa enviado a revisión', type: 'success' })
         } catch (error) {
             setActionError(getErrorMessage(error, 'No se pudo enviar el programa a revisión.'))
+        }
+    }
+
+    const handleReplySubmit = async (msg: string) => {
+        if (!programToReply) return
+        try {
+            await updateProgramStatus(programToReply, 'PENDING', msg)
+            setToast({ show: true, message: 'Respuesta enviada. Programa en revisión.', type: 'success' })
+            window.location.reload() 
+        } catch (e) {
+            setToast({ show: true, message: 'Error al enviar la respuesta', type: 'danger' })
         }
     }
 
@@ -160,15 +191,8 @@ function ProgramList() {
                 />
             </div>
 
-            <Tabs
-                activeKey={activeTab}
-                onSelect={handleTabChange}
-                className="mb-4 custom-tabs"
-            >
-                {/* Solo el estudiante (y admin) ven Borradores */}
-                {(user?.role === 'estudiante' || user?.role === 'admin') && (
-                    <Tab eventKey="DRAFT" title="Borradores" />
-                )}
+            <Tabs activeKey={activeTab} onSelect={handleTabChange} className="mb-4 custom-tabs">
+                <Tab eventKey="DRAFT" title="Borradores" hidden={user?.role === 'docente'} />
                 <Tab eventKey="PENDING" title="Pendientes" />
                 <Tab eventKey="REJECTED" title="Rechazados" />
                 <Tab eventKey="APPROVED" title="Aprobados" />
@@ -220,20 +244,12 @@ function ProgramList() {
                                                 <button 
                                                     type="button" 
                                                     className="btn btn-sm btn-outline-warning mt-3"
-                                                    onClick={async () => {
-                                                        const msg = prompt("Escribí tu respuesta al docente (esto lo enviará de nuevo a revisión):");
-                                                        if (msg && msg.trim()) {
-                                                            try {
-                                                                await updateProgramStatus(program.id, 'PENDING', msg);
-                                                                alert("Respuesta enviada y programa enviado a revisión.");
-                                                                window.location.reload(); 
-                                                            } catch (e) {
-                                                                alert("Error al enviar la respuesta.");
-                                                            }
-                                                        }
+                                                    onClick={() => {
+                                                        setProgramToReply(program.id)
+                                                        setShowReplyModal(true)
                                                     }}
                                                 >
-                                                    Responder y reenviar a evaluación
+                                                    Responder al docente y enviar a evaluar
                                                 </button>
                                             )}
                                         </div>
@@ -263,7 +279,7 @@ function ProgramList() {
                                     )}
 
                                     {canDelete(program)&& (
-                                        <button type="button" className="library-btn library-btn-delete" onClick={() => handleDelete(program.id)}>Eliminar</button>
+                                        <button type="button" className="library-btn library-btn-delete" onClick={() => handleDeleteClick(program.id)}>Eliminar</button>
                                     )}
                                 </div>
                             </div>
@@ -282,6 +298,25 @@ function ProgramList() {
                     <button className="library-page-btn" disabled={currentPage === totalPages} onClick={() => setCurrentPage((prev) => prev + 1)}>Siguiente →</button>
                 </div>
             )}
+
+            <Modal show={showDeleteModal} onHide={() => setShowDeleteModal(false)} centered>
+                <Modal.Header closeButton>
+                    <Modal.Title>Eliminar programa</Modal.Title>
+                </Modal.Header>
+                <Modal.Body>¿Seguro que querés eliminar este programa? Esta acción no se puede deshacer.</Modal.Body>
+                <Modal.Footer>
+                    <button className="btn btn-secondary" onClick={() => setShowDeleteModal(false)}>Cancelar</button>
+                    <button className="btn btn-danger" onClick={confirmDelete}>Sí, eliminar</button>
+                </Modal.Footer>
+            </Modal>
+
+            <ReplyModal 
+                show={showReplyModal} 
+                onHide={() => setShowReplyModal(false)} 
+                onSubmit={handleReplySubmit} 
+            />
+
+            <ToastNotification data={toast} onClose={() => setToast({ ...toast, show: false })} />
         </section>
     )
 }

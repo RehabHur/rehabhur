@@ -9,6 +9,7 @@ import { getErrorMessage } from "../../services/http"
 import { Icon } from "../../components/Icon"
 import { useAuth } from "../../context/useAuth"
 import { getMyPatients, type PatientProfile } from "../../services/studentService"
+import { ToastNotification, type ToastData } from '../../components/ToastNotification'
 
 function ProgramAssignments() {
     const navigate = useNavigate()
@@ -23,6 +24,8 @@ function ProgramAssignments() {
     const [selectedPatient, setSelectedPatient] = useState<PatientAssignment | null>(null)
     const [selectedProgram, setSelectedProgram] = useState<number | null>(null)
     const [error, setError] = useState<string | null>(null)
+
+    const [toast, setToast] = useState<ToastData>({ show: false, message: '', type: 'success' })
 
     useEffect(() => {
         let cancelled = false
@@ -115,13 +118,14 @@ function ProgramAssignments() {
                 })
             })
 
-            alert('Paciente asignado correctamente')
+            setToast({ show: true, message: 'Paciente asignado correctamente', type: 'success' })
             setSelectedPatient(null)
             setSelectedProgram(null)
             setError(null)
 
         } catch (error) {
             setError(getErrorMessage(error, 'No se pudo asignar el paciente.'))
+            setToast({ show: true, message: 'No se pudo asignar el paciente.', type: 'danger' })
         }
     }
 
@@ -132,8 +136,10 @@ function ProgramAssignments() {
             setPrograms(prevPrograms =>
                 prevPrograms.map(prog => prog.id === updated.id ? updated : prog)
             )
+            setToast({ show: true, message: 'Paciente removido del programa', type: 'success' })
         } catch (error) {
             setError(getErrorMessage(error, 'No se pudo quitar al paciente.'))
+            setToast({ show: true, message: 'Error al quitar al paciente', type: 'danger' })
         }
     }
 
@@ -254,6 +260,8 @@ function ProgramAssignments() {
                     </div>
                 </div>
             )}
+            
+            <ToastNotification data={toast} onClose={() => setToast({ ...toast, show: false })} />
         </section>
     )
 }
