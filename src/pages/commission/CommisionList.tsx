@@ -3,10 +3,12 @@ import { useNavigate } from 'react-router-dom'
 import Tab from 'react-bootstrap/Tab'
 import Tabs from 'react-bootstrap/Tabs'
 import Alert from 'react-bootstrap/Alert'
-import { createCommission, getCommissions } from '../../services/commissionService'
+import { createCommission, getCommissions, updateCommission, deleteCommission } from '../../services/commissionService'
 import { getStudents, type StudentProfile } from '../../services/studentService'
 import { getErrorMessage } from '../../services/http'
 import type { Commission } from '../../types/commision'
+import { ToastNotification, type ToastData } from '../../components/ToastNotification'
+import { Modal } from 'react-bootstrap'
 import './CommissionList.css'
 
 type StudentsGridProps = {
@@ -51,14 +53,20 @@ function CommissionList() {
     const [students, setStudents] = useState<StudentProfile[]>([])
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
+    const [toast, setToast] = useState<ToastData>({ show: false, message: '', type: 'success' })
     const [activeTab, setActiveTab] = useState<string>('')
+    
     const [showForm, setShowForm] = useState(false)
+    const [editingId, setEditingId] = useState<number | null>(null) //
     const [newCommission, setNewCommission] = useState({ 
         name: '', 
         year: new Date().getFullYear(), 
         turno: 'Mañana', 
         cuatrimestre: 1 
     })
+
+    const [showDeleteModal, setShowDeleteModal] = useState(false)
+    const [commissionToDelete, setCommissionToDelete] = useState<number | null>(null)
 
     useEffect(() => {
         let cancelled = false
@@ -95,19 +103,55 @@ function CommissionList() {
         navigate(`/commissions/${commissionId}/student/${studentId}`)
     }
 
-    const handleCreateCommission = async () => {
+    const handleSaveCommission = async () => {
         if (!newCommission.name.trim()) {
-            alert('Por favor, ingresá un nombre para la comisión.');
+            setToast({ show: true, message: 'Por favor, ingresá un nombre para la comisión.', type: 'warning' });
             return;
         }
         try {
-            await createCommission(newCommission);
-            alert('Comisión creada correctamente');
+            if (editingId) {
+                await updateCommission(editingId, newCommission);
+                setToast({ show: true, message: 'Comisión actualizada correctamente', type: 'success' });
+            } else {
+                await createCommission(newCommission);
+                setToast({ show: true, message: 'Comisión creada correctamente', type: 'success' });
+            }
             setShowForm(false);
+            setEditingId(null);
             setNewCommission({ name: '', year: new Date().getFullYear(), turno: 'Mañana', cuatrimestre: 1 });
-            window.location.reload(); 
+            setTimeout(() => window.location.reload(), 1500);  
         } catch (error) {
-            alert(getErrorMessage(error, 'Error al crear la comisión'));
+            setToast({ show: true, message: 'Error al guardar la comisión', type: 'danger' });
+        }
+    }
+
+    const handleEditClick = (commission: Commission) => {
+        setNewCommission({
+            name: commission.name,
+            year: commission.year,
+            turno: commission.turno,
+            cuatrimestre: commission.cuatrimestre
+        })
+        setEditingId(commission.id)
+        setShowForm(true)
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+
+    const handleDeleteClick = (id: number) => {
+        setCommissionToDelete(id)
+        setShowDeleteModal(true)
+    }
+
+    const confirmDelete = async () => {
+        if (!commissionToDelete) return
+        try {
+            await deleteCommission(commissionToDelete)
+            setToast({ show: true, message: 'Comisión eliminada correctamente', type: 'success' })
+            setShowDeleteModal(false)
+            setTimeout(() => window.location.reload(), 1500)
+        } catch (error) {
+            setToast({ show: true, message: 'Error al eliminar la comisión', type: 'danger' })
+            setShowDeleteModal(false)
         }
     }
 
@@ -120,7 +164,13 @@ function CommissionList() {
                     <h1 className="exercise-title">Mis Comisiones</h1>
                     <p className="home-subtitle">Seleccioná una comisión para ver los estudiantes a cargo.</p>
                 </div>
-                <button className="btn btn-success" onClick={() => setShowForm(!showForm)}>
+                <button className="library-new-btn" onClick={() => {
+                    setShowForm(!showForm)
+                    if (showForm) {
+                        setEditingId(null)
+                        setNewCommission({ name: '', year: new Date().getFullYear(), turno: 'Mañana', cuatrimestre: 1 })
+                    }
+                }}>
                     {showForm ? 'Cancelar' : '+ Nueva Comisión'}
                 </button>
             </header>
@@ -129,7 +179,7 @@ function CommissionList() {
 
             {showForm && (
                 <div className="card p-4 mb-4" style={{ backgroundColor: '#fff' }}>
-                    <h3 className="mb-3">Nueva Comisión</h3>
+                    <h3 className="mb-3">{editingId ? 'Editar Comisión' : 'Nueva Comisión'}</h3>
                     <div className="row">
                         <div className="col-md-6 mb-3">
                             <label className="form-label">Nombre de la comisión</label>
@@ -176,11 +226,12 @@ function CommissionList() {
                         </div>
                     </div>
                     <div>
-                        <button className="btn btn-success" onClick={handleCreateCommission}>Guardar Comisión</button>
+                        <button className="btn btn-success px-4" onClick={handleSaveCommission}>
+                            {editingId ? 'Guardar Cambios' : 'Guardar Comisión'}
+                        </button>
                     </div>
                 </div>
             )}
-
 
             {commissions.length === 0 && unassigned.length === 0 ? (
                 <p className="text-muted">No hay comisiones ni estudiantes creados.</p>
@@ -196,15 +247,21 @@ function CommissionList() {
                         )
 
                         return (
-                            <Tab
-                                eventKey={commission.id.toString()}
-                                title={commission.name}
-                                key={commission.id}
-                            >
-                                <div className="commission-info mb-3">
-                                    <span className="badge bg-light text-dark border me-2">Año {commission.year}</span>
-                                    <span className="badge bg-light text-dark border me-2">{commission.turno}</span>
-                                    <span className="badge bg-light text-dark border">{commission.cuatrimestre}° Cuatrimestre</span>
+                            <Tab eventKey={commission.id.toString()} title={commission.name} key={commission.id}>
+                                <div className="d-flex justify-content-between align-items-center mb-3 commission-info-container">
+                                    <div className="commission-info">
+                                        <span className="badge bg-light text-dark border me-2">Año {commission.year}</span>
+                                        <span className="badge bg-light text-dark border me-2">{commission.turno}</span>
+                                        <span className="badge bg-light text-dark border">{commission.cuatrimestre}° Cuatrimestre</span>
+                                    </div>
+                                    <div className="library-item-actions commission-actions">
+                                        <button className="library-btn library-btn-edit" onClick={() => handleEditClick(commission)}>
+                                            Editar
+                                        </button>
+                                        <button className="library-btn library-btn-delete" onClick={() => handleDeleteClick(commission.id)}>
+                                            Eliminar
+                                        </button>
+                                    </div>
                                 </div>
 
                                 <StudentsGrid
@@ -230,6 +287,19 @@ function CommissionList() {
                     )}
                 </Tabs>
             )}
+
+            <Modal show={showDeleteModal} onHide={() => setShowDeleteModal(false)} centered>
+                <Modal.Header closeButton>
+                    <Modal.Title>Eliminar comisión</Modal.Title>
+                </Modal.Header>
+                <Modal.Body>¿Seguro que querés eliminar esta comisión? Los estudiantes y docentes asociados quedarán sin comisión.</Modal.Body>
+                <Modal.Footer>
+                    <button className="btn btn-secondary" onClick={() => setShowDeleteModal(false)}>Cancelar</button>
+                    <button className="btn btn-danger" onClick={confirmDelete}>Sí, eliminar</button>
+                </Modal.Footer>
+            </Modal>
+
+            <ToastNotification data={toast} onClose={() => setToast({ ...toast, show: false })} />
         </section>
     )
 }

@@ -19,3 +19,20 @@ export async function createCommission(data: {
     })
     return readJson<any>(response, 'No se pudo crear la comisión')
 }
+
+export async function updateCommission(id: number, data: { name: string, year: number, turno: string, cuatrimestre: number }) {
+    const response = await apiFetch(`${BASE_URL}/comissions/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+    })
+    return readJson<any>(response, 'No se pudo actualizar la comisión')
+}
+
+export async function deleteCommission(id: number) {
+    const response = await apiFetch(`${BASE_URL}/comissions/${id}`, {
+        method: 'DELETE',
+    })
+    if (response.status === 204) return
+    await readJson<any>(response, 'No se pudo eliminar la comisión')
+}
