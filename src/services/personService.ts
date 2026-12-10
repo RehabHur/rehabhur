@@ -26,7 +26,7 @@ const createPersonEndpoints: Record<string, { path: string, buildBody: (p: Perso
     },
     docente: {
         path: '/teachers',
-        buildBody: (p) => ({ name: p.firstName, last_name: p.lastName, dni: p.dni, email: p.email, commissionIds: p.commissionId ? [p.commissionId] : [], password: p.password })
+        buildBody: (p) => ({ name: p.firstName, last_name: p.lastName, dni: p.dni, email: p.email, commissionIds: p.commissionIds || [], password: p.password })
     }
 }
 
@@ -66,8 +66,8 @@ export async function updatePerson(person: Person, password?: string): Promise<P
     if (person.role === 'estudiante' || person.role === 'paciente') {
         body.commissionId = person.commissionId
     }
-    if (person.role === 'docente' && person.commissionId) {
-        body.commissionIds = [person.commissionId]
+    if (person.role === 'docente') {
+        body.commissionIds = person.commissionIds || []
     }
 
     let targetId = person.id
