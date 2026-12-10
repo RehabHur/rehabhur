@@ -1,3 +1,4 @@
+import type { Commission } from "./commision"
 
 export type Role = 'admin' | 'docente' | 'estudiante' | 'paciente'
 
@@ -35,6 +36,7 @@ export type TeacherProfile = {
     last_name: string
     email: string
     dni: string
+    commissions?: Commission[]
 }
 
 export type PatientProfile = {

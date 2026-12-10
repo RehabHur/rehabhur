@@ -15,6 +15,9 @@ import { getCommissions } from '../../services/commissionService'
 import type { Commission } from '../../types/commision'
 
 import '../exercise/CreateExercise.css'
+import { getTeachers } from '../../services/teacherService'
+import { getStudents } from '../../services/studentService'
+import { getPatients } from '../../services/patientService'
 
 const initialPerson: Person = {
     id: 0,
@@ -57,15 +60,38 @@ function PersonForm({ isEditing, existingPerson }: PersonFormProps) {
     }, [])
 
     useEffect(() => {
-        if (isEditing || !existingPerson) return
+        if (!isEditing || !existingPerson) return
 
-        const commissionsToSet = existingPerson.commissionIds?.length 
-            ? existingPerson.commissionIds 
-            : existingPerson.commissionId 
-                ? [existingPerson.commissionId] 
-                : []
+        async function loadExistingCommissions() {
+            try {
+                const commissionFetchers: Record<string, () => Promise<number[]>> = {
+                    docente: async () => {
+                        const teachers = await getTeachers()
+                        const teacher = teachers.find(t => t.dni === existingPerson!.dni)
+                        return (teacher as any)?.commissions?.map((c: any) => c.id) || []
+                    },
+                    estudiante: async () => {
+                        const students = await getStudents()
+                        const student = students.find(s => s.email === existingPerson!.email)
+                        return student?.commissionId ? [student.commissionId] : []
+                    },
+                    paciente: async () => {
+                        const patients = await getPatients()
+                        const patient = patients.find(p => p.email === existingPerson!.email)
+                        return patient?.commissionId ? [patient.commissionId] : []
+                    },
+                }
 
-        setSelectedCommissionIds(commissionsToSet)
+                const fetcher = commissionFetchers[existingPerson!.role]
+                const profileCommissions = fetcher ? await fetcher() : []
+
+                setSelectedCommissionIds(profileCommissions)
+            } catch (error) {
+                console.error('Error al cargar las comisiones existentes:', error)
+            }
+        }
+
+        loadExistingCommissions()
     }, [isEditing, existingPerson])
 
     const handleCommissionToggle = (id: number) => {
