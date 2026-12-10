@@ -10,6 +10,7 @@ export type Person = {
     nationality: string
     role: Role
     commissionId?: number | null
+    commissionIds?: number[]
 }
 
 export type PersonInput = Omit<Person, 'id'> & {

@@ -42,7 +42,7 @@ function PersonForm({ isEditing, existingPerson }: PersonFormProps) {
     const [submitting, setSubmitting] = useState(false)
 
     const [commissions, setCommissions] = useState<Commission[]>([])
-    const [selectedCommissionId, setSelectedCommissionId] = useState('')
+    const [selectedCommissionIds, setSelectedCommissionIds] = useState<number[]>([])
 
     useEffect(() => {
         async function loadCommissions() {
@@ -57,10 +57,22 @@ function PersonForm({ isEditing, existingPerson }: PersonFormProps) {
     }, [])
 
     useEffect(() => {
-        if (isEditing && existingPerson?.commissionId) {
-            setSelectedCommissionId(String(existingPerson.commissionId))
-        }
+        if (isEditing || !existingPerson) return
+
+        const commissionsToSet = existingPerson.commissionIds?.length 
+            ? existingPerson.commissionIds 
+            : existingPerson.commissionId 
+                ? [existingPerson.commissionId] 
+                : []
+
+        setSelectedCommissionIds(commissionsToSet)
     }, [isEditing, existingPerson])
+
+    const handleCommissionToggle = (id: number) => {
+        setSelectedCommissionIds(prev => 
+            prev.includes(id) ? prev.filter(cid => cid !== id) : [...prev, id]
+        )
+    }
 
     const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault()
@@ -76,23 +88,26 @@ function PersonForm({ isEditing, existingPerson }: PersonFormProps) {
             setSubmitError(null)
             setSubmitting(true)
 
+            const payload: any = {
+                firstName: person.firstName,
+                lastName: person.lastName,
+                dni: person.dni,
+                email: person.email,
+                nationality: person.nationality,
+                role: person.role,
+                password,
+            }
+
+            if (person.role === 'docente') {
+                payload.commissionIds = selectedCommissionIds
+            } else if (person.role === 'estudiante' || person.role === 'paciente') {
+                payload.commissionId = selectedCommissionIds[0] || null
+            }
+            
             if (isEditing && existingPerson) {
-                await updatePerson({ 
-                    ...person, 
-                    id: existingPerson.id,
-                    commissionId: selectedCommissionId ? Number(selectedCommissionId) : null
-                }, password || undefined)
+                await updatePerson({ ...payload, id: existingPerson.id }, password || undefined)
             } else {
-                await addPerson({
-                    firstName: person.firstName,
-                    lastName: person.lastName,
-                    dni: person.dni,
-                    email: person.email,
-                    nationality: person.nationality,
-                    role: person.role,
-                    password,
-                    commissionId: selectedCommissionId ? Number(selectedCommissionId) : null,
-                })
+                await addPerson(payload)
             }
 
             setFormValidated(false)
@@ -240,20 +255,38 @@ function PersonForm({ isEditing, existingPerson }: PersonFormProps) {
                         {(person.role === 'estudiante' || person.role === 'docente' || person.role === 'paciente') && (
                             <Form.Group className="mb-4" controlId="commission">
                                 <Form.Label className="fw-semibold">
-                                    Comisión asignada<span className="required-mark"> *</span>
+                                    Comisión(es) asignada(s)<span className="required-mark"> *</span>
                                 </Form.Label>
-                                <Form.Select
-                                    value={selectedCommissionId}
-                                    onChange={(e) => setSelectedCommissionId(e.target.value)}
-                                    required
-                                >
-                                    <option value="">Seleccioná una comisión</option>
-                                    {commissions.map((c) => (
-                                        <option key={c.id} value={c.id}>
-                                            {c.name} - {c.turno} ({c.cuatrimestre}° Cuatrimestre)
-                                        </option>
-                                    ))}
-                                </Form.Select>
+
+                                {person.role === 'docente' ? (
+                                    <div className="p-3 border rounded" style={{ maxHeight: '200px', overflowY: 'auto', backgroundColor: '#f8f9fa' }}>
+                                        {commissions.map((c) => (
+                                            <Form.Check
+                                                key={c.id}
+                                                type="checkbox"
+                                                id={`commission-${c.id}`}
+                                                label={`${c.name} - ${c.turno} (${c.cuatrimestre}° Cuatrimestre)`}
+                                                checked={selectedCommissionIds.includes(c.id)}
+                                                onChange={() => handleCommissionToggle(c.id)}
+                                                className="mb-2"
+                                            />
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <Form.Select
+                                        value={selectedCommissionIds[0] || ''}
+                                        onChange={(e) => setSelectedCommissionIds([Number(e.target.value)])}
+                                        required
+                                    >
+                                        <option value="">Seleccioná una comisión</option>
+                                        {commissions.map((c) => (
+                                            <option key={c.id} value={c.id}>
+                                                {c.name} - {c.turno} ({c.cuatrimestre}° Cuatrimestre)
+                                            </option>
+                                        ))}
+                                    </Form.Select>
+                                )}
+                                
                                 <Form.Control.Feedback type="invalid">
                                     Seleccioná una comisión.
                                 </Form.Control.Feedback>
