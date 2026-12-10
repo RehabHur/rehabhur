@@ -1,5 +1,5 @@
 import { BASE_URL } from '../api'
-import type { Person, PersonInput, Role } from '../types/person'
+import type { Person, PersonInput } from '../types/person'
 import { apiFetch, fetchAllPages, readJson } from './http'
 
 const mapPerson = (data: any, defaultRole: string = 'paciente'): Person => {
@@ -11,22 +11,26 @@ const mapPerson = (data: any, defaultRole: string = 'paciente'): Person => {
         email: data.email || '',
         nationality: data.nationality || 'Argentina',
         role: data.role || defaultRole,
-        commissionId: data.commissionId || null
+        commissionId: data.commissionId || null,
+        commissionIds: data.commissionIds || [] 
     }
 }
 
-const createPersonEndpoints: Record<string, { path: string, buildBody: (p: PersonInput) => Record<string, unknown> }> = {
+const commissionUpdateEndpoints: Record<string, { path: string, method: string, buildBody: (cIds: number[]) => Record<string, unknown> }> = {
     estudiante: {
         path: '/students',
-        buildBody: (p) => ({ name: p.firstName, last_name: p.lastName, dni: p.dni, email: p.email, commissionId: p.commissionId || null, password: p.password })
+        method: 'PATCH',
+        buildBody: (cIds) => ({ commissionId: cIds[0] || null })
     },
     paciente: {
         path: '/patients',
-        buildBody: (p) => ({ name: p.firstName, last_name: p.lastName, dni: p.dni, email: p.email, commissionId: p.commissionId || null, password: p.password })
+        method: 'PATCH',
+        buildBody: (cIds) => ({ commissionId: cIds[0] || null })
     },
     docente: {
         path: '/teachers',
-        buildBody: (p) => ({ name: p.firstName, last_name: p.lastName, dni: p.dni, email: p.email, commissionIds: p.commissionIds || [], password: p.password })
+        method: 'PATCH',
+        buildBody: (cIds) => ({ commissionIds: cIds })
     }
 }
 
@@ -36,9 +40,16 @@ export async function getPersons(): Promise<Person[]> {
 }
 
 export async function createPerson(person: PersonInput): Promise<Person> {
-    const config = createPersonEndpoints[person.role as Role]
-    const url = config ? `${BASE_URL}${config.path}` : `${BASE_URL}/persons`
-    const body = config ? config.buildBody(person) : person
+    const url = `${BASE_URL}/persons`
+    const body = {
+        firstName: person.firstName,
+        lastName: person.lastName,
+        dni: person.dni,
+        email: person.email,
+        nationality: person.nationality,
+        role: person.role,
+        password: person.password
+    }
 
     const response = await apiFetch(url, {
         method: 'POST',
@@ -46,45 +57,46 @@ export async function createPerson(person: PersonInput): Promise<Person> {
         body: JSON.stringify(body),
     })
     
-    const data = await readJson<any>(response, `No se pudo crear el ${person.role}`)
-    return mapPerson(data, person.role)
+    const createdPerson = await readJson<any>(response, `No se pudo crear el ${person.role}`)
+
+    const commissionIds = person.commissionIds || (person.commissionId ? [person.commissionId] : [])
+    
+    if (commissionIds.length > 0) {
+        const config = commissionUpdateEndpoints[person.role]
+        if (config) {
+            try {
+                const list = await fetchAllPages<any>(`${BASE_URL}${config.path}`, 'Error')
+                const realProfile = list.find((item: any) => item.email === person.email || item.dni === person.dni)
+            
+                const profileId = realProfile ? realProfile.id : createdPerson.id
+
+                const updateUrl = `${BASE_URL}${config.path}/${profileId}`
+                await apiFetch(updateUrl, {
+                    method: config.method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(config.buildBody(commissionIds)),
+                })
+            } catch (error) {
+                console.error(`Error al asignar comisiones al ${person.role}:`, error)
+            }
+        }
+    }
+    
+    return mapPerson(createdPerson, person.role)
 }
 
 export async function updatePerson(person: Person, password?: string): Promise<Person> {
-    const config = createPersonEndpoints[person.role as Role]
-    let basePath = config ? config.path : '/persons'
-    
     let body: any = {
-        name: person.firstName,
-        last_name: person.lastName,
+        firstName: person.firstName,
+        lastName: person.lastName,
         dni: person.dni,
         email: person.email,
         nationality: person.nationality,
+        role: person.role
     }
     if (password) body.password = password
 
-    if (person.role === 'estudiante' || person.role === 'paciente') {
-        body.commissionId = person.commissionId
-    }
-    if (person.role === 'docente') {
-        body.commissionIds = person.commissionIds || []
-    }
-
-    let targetId = person.id
-
-    try {
-        const list = await fetchAllPages<any>(`${BASE_URL}${basePath}`, 'Error')
-        const realProfile = list.find((item: any) => 
-            item.email === person.email || item.dni === person.dni
-        )
-        if (realProfile) {
-            targetId = realProfile.id
-        }
-    } catch (e) {
-        console.log("No se pudo buscar el ID real, intentando con el que vino", e)
-    }
-
-    const url = `${BASE_URL}${basePath}/${targetId}`
+    const url = `${BASE_URL}/persons/${person.id}`
     
     const response = await apiFetch(url, {
         method: 'PATCH',
@@ -92,8 +104,32 @@ export async function updatePerson(person: Person, password?: string): Promise<P
         body: JSON.stringify(body),
     })
 
-    const data = await readJson<any>(response, 'No se pudo actualizar la persona')
-    return mapPerson(data, person.role)
+    const updatedPerson = await readJson<any>(response, 'No se pudo actualizar la persona')
+
+    const commissionIds = person.commissionIds || (person.commissionId ? [person.commissionId] : [])
+    
+    if (commissionIds.length > 0) {
+        const config = commissionUpdateEndpoints[person.role]
+        if (config) {
+            try {
+                const list = await fetchAllPages<any>(`${BASE_URL}${config.path}`, 'Error')
+                const realProfile = list.find((item: any) => item.email === person.email || item.dni === person.dni)
+                
+                const profileId = realProfile ? realProfile.id : updatedPerson.id
+
+                const updateUrl = `${BASE_URL}${config.path}/${profileId}`
+                await apiFetch(updateUrl, {
+                    method: config.method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(config.buildBody(commissionIds)),
+                })
+            } catch (error) {
+                console.error(`Error al actualizar comisiones del ${person.role}:`, error)
+            }
+        }
+    }
+
+    return mapPerson(updatedPerson, person.role)
 }
 
 export async function deletePerson(id: number): Promise<void> {

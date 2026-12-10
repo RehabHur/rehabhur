@@ -89,11 +89,21 @@ function PersonForm({ isEditing, existingPerson }: PersonFormProps) {
             setSubmitting(true)
 
             const payload: any = {
-                ...person,
-                commissionId: person.role !== 'docente' && selectedCommissionIds.length > 0 ? selectedCommissionIds[0] : null,
-                commissionIds: person.role === 'docente' ? selectedCommissionIds : undefined
+                firstName: person.firstName,
+                lastName: person.lastName,
+                dni: person.dni,
+                email: person.email,
+                nationality: person.nationality,
+                role: person.role,
+                password,
             }
 
+            if (person.role === 'docente') {
+                payload.commissionIds = selectedCommissionIds
+            } else if (person.role === 'estudiante' || person.role === 'paciente') {
+                payload.commissionId = selectedCommissionIds[0] || null
+            }
+            
             if (isEditing && existingPerson) {
                 await updatePerson({ ...payload, id: existingPerson.id }, password || undefined)
             } else {
