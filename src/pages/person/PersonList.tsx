@@ -12,6 +12,8 @@ import { getUsers, type AccountUser } from '../../services/userService'
 import '../exercise/CreateExercise.css'
 import '../exercise/ExerciseList.css'
 import './PersonList.css'
+import { ToastNotification, type ToastData } from '../../components/ToastNotification'
+import { Modal } from 'react-bootstrap'
 
 const ITEMS_PER_PAGE = 8
 const roles: Role[] = ['admin', 'docente', 'estudiante', 'paciente']
@@ -46,6 +48,10 @@ function PersonList() {
     const [currentPage, setCurrentPage] = useState(1)
     const [activeTab, setActiveTab] = useState<PersonRoleFilter>(getInitialRole(searchParams.get('role')))
     const [actionError, setActionError] = useState<string | null>(null)
+
+    const [showDeleteModal, setShowDeleteModal] = useState(false)
+    const [personToDelete, setPersonToDelete] = useState<number | null>(null)
+    const [toast, setToast] = useState<ToastData>({ show: false, message: '', type: 'success' })
 
     useEffect(() => {
         if (user?.role !== 'admin') return
@@ -144,14 +150,22 @@ function PersonList() {
         setCurrentPage(1)
     }
 
-    const handleDelete = async (id: number, event: React.MouseEvent) => {
+    const handleDeleteClick = (id: number, event: React.MouseEvent) => {
         event.stopPropagation()
-        if (!window.confirm('¿Seguro que querés eliminar esta persona?')) return
+        setPersonToDelete(id)
+        setShowDeleteModal(true)
+    }
+
+    const confirmDelete = async () => {
+        if (!personToDelete) return
         try {
             setActionError(null)
-            await removePerson(id)
+            await removePerson(personToDelete)
+            setShowDeleteModal(false)
+            setToast({ show: true, message: 'Persona eliminada correctamente', type: 'success' })
         } catch (error) {
             setActionError(getErrorMessage(error, 'No se pudo eliminar la persona.'))
+            setShowDeleteModal(false)
         }
     }
 
@@ -243,7 +257,7 @@ function PersonList() {
                                                 <button
                                                     type="button"
                                                     className="library-btn library-btn-delete"
-                                                    onClick={(e) => handleDelete(person.id, e)}
+                                                    onClick={(e) => handleDeleteClick(person.id, e)}
                                                 >
                                                     Eliminar
                                                 </button>
@@ -273,6 +287,20 @@ function PersonList() {
                     </div>
                 )}
             </div>
+
+            <Modal show={showDeleteModal} onHide={() => setShowDeleteModal(false)} centered>
+                <Modal.Header closeButton>
+                    <Modal.Title>Eliminar persona</Modal.Title>
+                </Modal.Header>
+                <Modal.Body>¿Seguro que querés eliminar a esta persona? Esta acción no se puede deshacer.</Modal.Body>
+                <Modal.Footer>
+                    <button className="btn btn-secondary" onClick={() => setShowDeleteModal(false)}>Cancelar</button>
+                    <button className="btn btn-danger" onClick={confirmDelete}>Sí, eliminar</button>
+                </Modal.Footer>
+            </Modal>
+
+            <ToastNotification data={toast} onClose={() => setToast({ ...toast, show: false })} />
+
         </section>
     )
 }

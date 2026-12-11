@@ -8,9 +8,9 @@ import Row from 'react-bootstrap/Row'
 import Button from 'react-bootstrap/Button'
 import Alert from 'react-bootstrap/Alert'
 
-import type { Person, Role } from '../../types/person'
+import type { Person, PersonInput, Role } from '../../types/person'
 import { usePersons } from '../../context/usePersons'
-import { getErrorMessage } from '../../services/http'
+import { apiFetch, getErrorMessage, readJson } from '../../services/http'
 import { getCommissions } from '../../services/commissionService'
 import type { Commission } from '../../types/commision'
 
@@ -18,6 +18,7 @@ import '../exercise/CreateExercise.css'
 import { getTeachers } from '../../services/teacherService'
 import { getStudents } from '../../services/studentService'
 import { getPatients } from '../../services/patientService'
+import { BASE_URL } from '../../api'
 
 const initialPerson: Person = {
     id: 0,
@@ -32,6 +33,20 @@ const initialPerson: Person = {
 type PersonFormProps = {
     isEditing: boolean
     existingPerson?: Person
+}
+
+//con esta funcion puedo traer las comisiones de los docentes para editar persona.
+async function fetchTeacherCommissions(email: string): Promise<number[]> {
+    const teachers = await getTeachers()
+    const teacher = teachers.find(t => t.email === email)
+    
+    if (!teacher) return []
+
+    const url = `${BASE_URL}/teachers/${teacher.id}`
+    const response = await apiFetch(url)
+    const data = await readJson<any>(response, 'No se pudo cargar el docente')
+    
+    return data?.commissions?.map((c: any) => c.id) || []
 }
 
 function PersonForm({ isEditing, existingPerson }: PersonFormProps) {
@@ -65,11 +80,8 @@ function PersonForm({ isEditing, existingPerson }: PersonFormProps) {
         async function loadExistingCommissions() {
             try {
                 const commissionFetchers: Record<string, () => Promise<number[]>> = {
-                    docente: async () => {
-                        const teachers = await getTeachers()
-                        const teacher = teachers.find(t => t.dni === existingPerson!.dni)
-                        return (teacher as any)?.commissions?.map((c: any) => c.id) || []
-                    },
+                    docente: () => fetchTeacherCommissions(existingPerson!.email),
+
                     estudiante: async () => {
                         const students = await getStudents()
                         const student = students.find(s => s.email === existingPerson!.email)
@@ -100,7 +112,27 @@ function PersonForm({ isEditing, existingPerson }: PersonFormProps) {
         )
     }
 
-    const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
+    const handleSave = async (payload: PersonInput, isEditingMode: boolean) => {
+        try {
+            setSubmitError(null)
+            setSubmitting(true)
+
+            if (isEditingMode && existingPerson) {
+                await updatePerson({ ...payload, id: existingPerson.id }, payload.password)
+            } else {
+                await addPerson(payload)
+            }
+
+            setFormValidated(false)
+            navigate(`/persons?role=${payload.role}`)
+        } catch (error) {
+            setSubmitError(getErrorMessage(error, 'No se pudo guardar la persona.'))
+        } finally {
+            setSubmitting(false)
+        }
+    }
+
+    const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault()
         const form = event.currentTarget
 
@@ -110,42 +142,29 @@ function PersonForm({ isEditing, existingPerson }: PersonFormProps) {
             return
         }
 
-        try {
-            setSubmitError(null)
-            setSubmitting(true)
-
-            const payload: any = {
-                firstName: person.firstName,
-                lastName: person.lastName,
-                dni: person.dni,
-                email: person.email,
-                nationality: person.nationality,
-                role: person.role,
-                password,
-            }
-
-            if (person.role === 'docente') {
-                payload.commissionIds = selectedCommissionIds
-            } else if (person.role === 'estudiante' || person.role === 'paciente') {
-                payload.commissionId = selectedCommissionIds[0] || null
-            }
-            
-            if (isEditing && existingPerson) {
-                await updatePerson({ ...payload, id: existingPerson.id }, password || undefined)
-            } else {
-                await addPerson(payload)
-            }
-
-            setFormValidated(false)
-            navigate(`/persons?role=${person.role}`)
-        } catch (error) {
-            setSubmitError(getErrorMessage(error, 'No se pudo guardar la persona.'))
-        } finally {
-            setSubmitting(false)
+        // Diccionario para armar las comisiones según el rol
+        const commissionPayloadBuilders: Record<string, () => Record<string, any>> = {
+            docente: () => ({ commissionIds: selectedCommissionIds }),
+            estudiante: () => ({ commissionId: selectedCommissionIds[0] || null }),
+            paciente: () => ({ commissionId: selectedCommissionIds[0] || null }),
         }
+
+        const payload: PersonInput = {
+            firstName: person.firstName,
+            lastName: person.lastName,
+            dni: person.dni,
+            email: person.email,
+            nationality: person.nationality,
+            role: person.role,
+            password,
+            ...(commissionPayloadBuilders[person.role]?.() || {})
+        }
+
+        handleSave(payload, isEditing)
     }
 
-    const handleCancel = () => navigate('/persons')
+    const handleCancel = () => navigate(`/persons?role=${person.role}`)
+
 
     return (
         <section className="exercise-page">
