@@ -8,7 +8,8 @@ import { assignPatientToProgram, removePatientFromProgram } from "../../services
 import { getErrorMessage } from "../../services/http"
 import { Icon } from "../../components/Icon"
 import { useAuth } from "../../context/useAuth"
-import { getMyPatients, type PatientProfile } from "../../services/studentService"
+import type { PatientProfile } from '../../types/person'
+import { getMyPatients } from "../../services/studentService"
 import { ToastNotification, type ToastData } from '../../components/ToastNotification'
 
 function ProgramAssignments() {
