@@ -12,10 +12,12 @@ import { getUsers, type AccountUser } from '../../services/userService'
 import '../exercise/CreateExercise.css'
 import '../exercise/ExerciseList.css'
 import './PersonList.css'
+import { ToastNotification, type ToastData } from '../../components/ToastNotification'
+import { Modal } from 'react-bootstrap'
 
 const ITEMS_PER_PAGE = 8
 const roles: Role[] = ['admin', 'docente', 'estudiante', 'paciente']
-type PersonRoleFilter = Role | 'all'
+type PersonRoleFilter = Role | 'admin'
 type PersonListRow = Pick<Person, 'id' | 'firstName' | 'lastName' | 'dni' | 'email' | 'role'> & {
     source: 'person' | 'account'
 }
@@ -28,7 +30,7 @@ const roleLabels: Record<Role, string> = {
 }
 
 function getInitialRole(value: string | null): PersonRoleFilter {
-    return roles.includes(value as Role) ? (value as Role) : 'all'
+    return roles.includes(value as Role) ? (value as Role) : 'admin'
 }
 
 function PersonList() {
@@ -46,6 +48,10 @@ function PersonList() {
     const [currentPage, setCurrentPage] = useState(1)
     const [activeTab, setActiveTab] = useState<PersonRoleFilter>(getInitialRole(searchParams.get('role')))
     const [actionError, setActionError] = useState<string | null>(null)
+
+    const [showDeleteModal, setShowDeleteModal] = useState(false)
+    const [personToDelete, setPersonToDelete] = useState<number | null>(null)
+    const [toast, setToast] = useState<ToastData>({ show: false, message: '', type: 'success' })
 
     useEffect(() => {
         if (user?.role !== 'admin') return
@@ -78,44 +84,49 @@ function PersonList() {
     const accountsError = user?.role === 'admin' && accountResult.userId === user.id
         ? accountResult.error
         : null
-    const personRows: PersonListRow[] = persons.map(({ id, firstName, lastName, dni, email, role }) => ({
-        id,
-        firstName,
-        lastName,
-        dni,
-        email,
-        role,
+
+    const personRows: PersonListRow[] = persons.map((p) => ({
+        id: p.id,
+        firstName: p.firstName || '',
+        lastName: p.lastName || '',
+        dni: p.dni || '',
+        email: p.email || '',
+        role: p.role || 'paciente',
         source: 'person',
     }))
+
+    // Filtrar duplicados
+    const uniquePersons = personRows.filter((v, i, a) => 
+        a.findIndex(t => t.email === v.email || t.dni === v.dni) === i
+    )
+
     const accountRows: PersonListRow[] = accountUsers
         .filter((account) => !persons.some((person) =>
-            person.email.toLowerCase() === account.email.toLowerCase() || person.dni === account.dni,
+            (person.email || '').toLowerCase() === (account.email || '').toLowerCase() || person.dni === account.dni,
         ))
-        .map(({ id, firstName, lastName, dni, email, role }) => ({
-            id,
-            firstName,
-            lastName,
-            dni,
-            email,
-            role,
+        .map((account) => ({
+            id: account.id,
+            firstName: account.firstName || '',
+            lastName: account.lastName || '',
+            dni: account.dni || '',
+            email: account.email || '',
+            role: account.role || 'paciente',
             source: 'account',
         }))
 
-    // 1. Filtramos por búsqueda y por la pestaña activa
-    const filteredPersons = [...personRows, ...accountRows].filter((p) => {
-        const text = search.toLowerCase()
+    const filteredPersons = [...uniquePersons, ...accountRows].filter((p) => {
+        const text = (search || '').toLowerCase()
         const matchesSearch = 
-            p.firstName.toLowerCase().includes(text) ||
-            p.lastName.toLowerCase().includes(text) ||
-            p.dni.includes(text) ||
-            p.email.toLowerCase().includes(text)
+            (p.firstName || '').toLowerCase().includes(text) ||
+            (p.lastName || '').toLowerCase().includes(text) ||
+            (p.dni || '').includes(text) ||
+            (p.email || '').toLowerCase().includes(text)
         
-        const matchesRole = activeTab === 'all' || p.role === activeTab
+        const matchesRole = p.role === activeTab
 
         return matchesSearch && matchesRole
     })
 
-    // 2. Paginación
     const totalPages = Math.ceil(filteredPersons.length / ITEMS_PER_PAGE)
     const displayPage = Math.min(currentPage, Math.max(totalPages, 1))
     const startIndex = (displayPage - 1) * ITEMS_PER_PAGE
@@ -132,21 +143,29 @@ function PersonList() {
         setActiveTab(role)
         setSearchParams((prev) => {
             const next = new URLSearchParams(prev)
-            if (role === 'all') next.delete('role')
+            if (role === 'admin') next.delete('role')
             else next.set('role', role)
             return next
         }, { replace: true })
         setCurrentPage(1)
     }
 
-    const handleDelete = async (id: number, event: React.MouseEvent) => {
+    const handleDeleteClick = (id: number, event: React.MouseEvent) => {
         event.stopPropagation()
-        if (!window.confirm('¿Seguro que querés eliminar esta persona?')) return
+        setPersonToDelete(id)
+        setShowDeleteModal(true)
+    }
+
+    const confirmDelete = async () => {
+        if (!personToDelete) return
         try {
             setActionError(null)
-            await removePerson(id)
+            await removePerson(personToDelete)
+            setShowDeleteModal(false)
+            setToast({ show: true, message: 'Persona eliminada correctamente', type: 'success' })
         } catch (error) {
             setActionError(getErrorMessage(error, 'No se pudo eliminar la persona.'))
+            setShowDeleteModal(false)
         }
     }
 
@@ -177,13 +196,11 @@ function PersonList() {
             {accountsError && <Alert variant="warning">{accountsError}</Alert>}
             {actionError && <p className="library-state library-state-error">{actionError}</p>}
 
-            {/* Pestañas de Bootstrap para filtrar por rol */}
             <Tabs
                 activeKey={activeTab}
                 onSelect={handleTabChange}
                 className="mb-4 custom-tabs"
             >
-                <Tab eventKey="all" title="Todas" />
                 {user?.role === 'admin' && <Tab eventKey="admin" title="Administradores" />}
                 <Tab eventKey="docente" title="Docentes" />
                 <Tab eventKey="estudiante" title="Estudiantes" />
@@ -209,7 +226,7 @@ function PersonList() {
                                     <td>
                                         <div className="person-name-cell">
                                             <div className="person-avatar">
-                                                {person.firstName.charAt(0)}{person.lastName.charAt(0)}
+                                                {(person.firstName || ' ').charAt(0)}{(person.lastName || ' ').charAt(0)}
                                             </div>
                                             <span className="fw-semibold text-dark">
                                                 {person.firstName} {person.lastName}
@@ -218,13 +235,13 @@ function PersonList() {
                                     </td>
                                     <td>
                                         <div className="person-contact-cell">
-                                            <span>{person.email}</span>
-                                            <span className="text-muted small">DNI {person.dni}</span>
+                                            <span>{person.email || 'Sin email'}</span>
+                                            <span className="text-muted small">DNI {person.dni || 'Sin DNI'}</span>
                                         </div>
                                     </td>
                                     <td>
                                         <span className={`badge-role badge-${person.role}`}>
-                                            {roleLabels[person.role]}
+                                            {roleLabels[person.role] || person.role}
                                         </span>
                                     </td>
                                     <td className="text-end">
@@ -240,7 +257,7 @@ function PersonList() {
                                                 <button
                                                     type="button"
                                                     className="library-btn library-btn-delete"
-                                                    onClick={(e) => handleDelete(person.id, e)}
+                                                    onClick={(e) => handleDeleteClick(person.id, e)}
                                                 >
                                                     Eliminar
                                                 </button>
@@ -262,7 +279,6 @@ function PersonList() {
                     </table>
                 </div>
 
-                {/* Paginación (idéntica a ejercicios) */}
                 {totalPages > 1 && (
                     <div className="library-pagination mt-4">
                         <button className="library-page-btn" disabled={displayPage === 1} onClick={() => setCurrentPage((prev) => prev - 1)}>← Anterior</button>
@@ -271,6 +287,20 @@ function PersonList() {
                     </div>
                 )}
             </div>
+
+            <Modal show={showDeleteModal} onHide={() => setShowDeleteModal(false)} centered>
+                <Modal.Header closeButton>
+                    <Modal.Title>Eliminar persona</Modal.Title>
+                </Modal.Header>
+                <Modal.Body>¿Seguro que querés eliminar a esta persona? Esta acción no se puede deshacer.</Modal.Body>
+                <Modal.Footer>
+                    <button className="btn btn-secondary" onClick={() => setShowDeleteModal(false)}>Cancelar</button>
+                    <button className="btn btn-danger" onClick={confirmDelete}>Sí, eliminar</button>
+                </Modal.Footer>
+            </Modal>
+
+            <ToastNotification data={toast} onClose={() => setToast({ ...toast, show: false })} />
+
         </section>
     )
 }

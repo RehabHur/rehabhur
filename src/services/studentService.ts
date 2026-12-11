@@ -1,23 +1,7 @@
 import { BASE_URL } from '../api'
+import type { PatientProfile, StudentProfile } from '../types/person'
 import { apiFetch, fetchAllPages, readJson } from './http'
 
-export type StudentProfile = {
-    id: number
-    name: string
-    last_name: string
-    email: string
-    dni: string
-    commissionId: number | null
-    patients?: PatientProfile[]
-}
-
-export type PatientProfile = {
-    id: number
-    name: string
-    last_name: string
-    email: string
-    dni: string
-}
 
 export async function getStudents(commissionId?: number): Promise<StudentProfile[]> {
     const query = commissionId ? `?commissionId=${commissionId}` : ''
@@ -45,4 +29,9 @@ export async function removePatientsFromStudent(id: number, patientIds: number[]
         body: JSON.stringify({ patientIds }),
     })
     return readJson<StudentProfile>(response, 'No se pudieron quitar los pacientes')
+}
+
+export async function getMyPatients(): Promise<PatientProfile[]> {
+    const response = await apiFetch(`${BASE_URL}/students/me/patients`)
+    return readJson<PatientProfile[]>(response, 'No se pudieron obtener tus pacientes')
 }

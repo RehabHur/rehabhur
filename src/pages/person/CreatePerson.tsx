@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useState, type SubmitEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import Card from 'react-bootstrap/Card'
@@ -7,10 +8,17 @@ import Row from 'react-bootstrap/Row'
 import Button from 'react-bootstrap/Button'
 import Alert from 'react-bootstrap/Alert'
 
-import type { Person, Role } from '../../types/person'
+import type { Person, PersonInput, Role } from '../../types/person'
 import { usePersons } from '../../context/usePersons'
-import { getErrorMessage } from '../../services/http'
+import { apiFetch, getErrorMessage, readJson } from '../../services/http'
+import { getCommissions } from '../../services/commissionService'
+import type { Commission } from '../../types/commision'
+
 import '../exercise/CreateExercise.css'
+import { getTeachers } from '../../services/teacherService'
+import { getStudents } from '../../services/studentService'
+import { getPatients } from '../../services/patientService'
+import { BASE_URL } from '../../api'
 
 const initialPerson: Person = {
     id: 0,
@@ -27,6 +35,20 @@ type PersonFormProps = {
     existingPerson?: Person
 }
 
+//con esta funcion puedo traer las comisiones de los docentes para editar persona.
+async function fetchTeacherCommissions(email: string): Promise<number[]> {
+    const teachers = await getTeachers()
+    const teacher = teachers.find(t => t.email === email)
+    
+    if (!teacher) return []
+
+    const url = `${BASE_URL}/teachers/${teacher.id}`
+    const response = await apiFetch(url)
+    const data = await readJson<any>(response, 'No se pudo cargar el docente')
+    
+    return data?.commissions?.map((c: any) => c.id) || []
+}
+
 function PersonForm({ isEditing, existingPerson }: PersonFormProps) {
     const navigate = useNavigate()
     const { addPerson, updatePerson } = usePersons()
@@ -37,7 +59,80 @@ function PersonForm({ isEditing, existingPerson }: PersonFormProps) {
     const [submitError, setSubmitError] = useState<string | null>(null)
     const [submitting, setSubmitting] = useState(false)
 
-    const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
+    const [commissions, setCommissions] = useState<Commission[]>([])
+    const [selectedCommissionIds, setSelectedCommissionIds] = useState<number[]>([])
+
+    useEffect(() => {
+        async function loadCommissions() {
+            try {
+                const data = await getCommissions()
+                setCommissions(data)
+            } catch (error) {
+                console.error('Error al cargar comisiones', error)
+            }
+        }
+        loadCommissions()
+    }, [])
+
+    useEffect(() => {
+        if (!isEditing || !existingPerson) return
+
+        async function loadExistingCommissions() {
+            try {
+                const commissionFetchers: Record<string, () => Promise<number[]>> = {
+                    docente: () => fetchTeacherCommissions(existingPerson!.email),
+
+                    estudiante: async () => {
+                        const students = await getStudents()
+                        const student = students.find(s => s.email === existingPerson!.email)
+                        return student?.commissionId ? [student.commissionId] : []
+                    },
+                    paciente: async () => {
+                        const patients = await getPatients()
+                        const patient = patients.find(p => p.email === existingPerson!.email)
+                        return patient?.commissionId ? [patient.commissionId] : []
+                    },
+                }
+
+                const fetcher = commissionFetchers[existingPerson!.role]
+                const profileCommissions = fetcher ? await fetcher() : []
+
+                setSelectedCommissionIds(profileCommissions)
+            } catch (error) {
+                console.error('Error al cargar las comisiones existentes:', error)
+            }
+        }
+
+        loadExistingCommissions()
+    }, [isEditing, existingPerson])
+
+    const handleCommissionToggle = (id: number) => {
+        setSelectedCommissionIds(prev => 
+            prev.includes(id) ? prev.filter(cid => cid !== id) : [...prev, id]
+        )
+    }
+
+    const handleSave = async (payload: PersonInput, isEditingMode: boolean) => {
+        try {
+            setSubmitError(null)
+            setSubmitting(true)
+
+            if (isEditingMode && existingPerson) {
+                await updatePerson({ ...payload, id: existingPerson.id }, payload.password)
+            } else {
+                await addPerson(payload)
+            }
+
+            setFormValidated(false)
+            navigate(`/persons?role=${payload.role}`)
+        } catch (error) {
+            setSubmitError(getErrorMessage(error, 'No se pudo guardar la persona.'))
+        } finally {
+            setSubmitting(false)
+        }
+    }
+
+    const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
         event.preventDefault()
         const form = event.currentTarget
 
@@ -47,34 +142,29 @@ function PersonForm({ isEditing, existingPerson }: PersonFormProps) {
             return
         }
 
-        try {
-            setSubmitError(null)
-            setSubmitting(true)
-
-            if (isEditing && existingPerson) {
-                await updatePerson({ ...person, id: existingPerson.id }, password || undefined)
-            } else {
-                await addPerson({
-                    firstName: person.firstName,
-                    lastName: person.lastName,
-                    dni: person.dni,
-                    email: person.email,
-                    nationality: person.nationality,
-                    role: person.role,
-                    password,
-                })
-            }
-
-            setFormValidated(false)
-            navigate(`/persons?role=${person.role}`)
-        } catch (error) {
-            setSubmitError(getErrorMessage(error, 'No se pudo guardar la persona.'))
-        } finally {
-            setSubmitting(false)
+        // Diccionario para armar las comisiones según el rol
+        const commissionPayloadBuilders: Record<string, () => Record<string, any>> = {
+            docente: () => ({ commissionIds: selectedCommissionIds }),
+            estudiante: () => ({ commissionId: selectedCommissionIds[0] || null }),
+            paciente: () => ({ commissionId: selectedCommissionIds[0] || null }),
         }
+
+        const payload: PersonInput = {
+            firstName: person.firstName,
+            lastName: person.lastName,
+            dni: person.dni,
+            email: person.email,
+            nationality: person.nationality,
+            role: person.role,
+            password,
+            ...(commissionPayloadBuilders[person.role]?.() || {})
+        }
+
+        handleSave(payload, isEditing)
     }
 
-    const handleCancel = () => navigate('/persons')
+    const handleCancel = () => navigate(`/persons?role=${person.role}`)
+
 
     return (
         <section className="exercise-page">
@@ -149,6 +239,7 @@ function PersonForm({ isEditing, existingPerson }: PersonFormProps) {
                                         value={person.role}
                                         onChange={(e) => setPerson({ ...person, role: e.target.value as Role })}
                                         required
+                                        disabled={isEditing} // El rol no suele cambiarse en edición
                                     >
                                         <option value="paciente">Paciente</option>
                                         <option value="estudiante">Estudiante</option>
@@ -205,6 +296,47 @@ function PersonForm({ isEditing, existingPerson }: PersonFormProps) {
                                 Ingresá una contraseña de al menos 8 caracteres con letras y números.
                             </Form.Control.Feedback>
                         </Form.Group>
+
+                        {(person.role === 'estudiante' || person.role === 'docente' || person.role === 'paciente') && (
+                            <Form.Group className="mb-4" controlId="commission">
+                                <Form.Label className="fw-semibold">
+                                    Comisión(es) asignada(s)<span className="required-mark"> *</span>
+                                </Form.Label>
+
+                                {person.role === 'docente' ? (
+                                    <div className="p-3 border rounded" style={{ maxHeight: '200px', overflowY: 'auto', backgroundColor: '#f8f9fa' }}>
+                                        {commissions.map((c) => (
+                                            <Form.Check
+                                                key={c.id}
+                                                type="checkbox"
+                                                id={`commission-${c.id}`}
+                                                label={`${c.name} - ${c.turno} (${c.cuatrimestre}° Cuatrimestre)`}
+                                                checked={selectedCommissionIds.includes(c.id)}
+                                                onChange={() => handleCommissionToggle(c.id)}
+                                                className="mb-2"
+                                            />
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <Form.Select
+                                        value={selectedCommissionIds[0] || ''}
+                                        onChange={(e) => setSelectedCommissionIds([Number(e.target.value)])}
+                                        required
+                                    >
+                                        <option value="">Seleccioná una comisión</option>
+                                        {commissions.map((c) => (
+                                            <option key={c.id} value={c.id}>
+                                                {c.name} - {c.turno} ({c.cuatrimestre}° Cuatrimestre)
+                                            </option>
+                                        ))}
+                                    </Form.Select>
+                                )}
+                                
+                                <Form.Control.Feedback type="invalid">
+                                    Seleccioná una comisión.
+                                </Form.Control.Feedback>
+                            </Form.Group>
+                        )}
 
                         <div className="exercise-actions d-flex justify-content-end gap-3">
                             <Button type="button" variant="outline-secondary" onClick={handleCancel}>

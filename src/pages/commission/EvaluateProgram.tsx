@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import Alert from 'react-bootstrap/Alert'
-import { getProgramById, updateProgramStatus } from '../../services/programService'
+import { getProgramById, getProgramFeedbacks, updateProgramStatus } from '../../services/programService'
 import { getErrorMessage } from '../../services/http'
 import { usePrograms } from '../../context/usePrograms'
 import type { Program } from '../../types/program'
 import './EvaluateProgram.css'
+import { ToastNotification, type ToastData } from '../../components/ToastNotification'
+import { Modal } from 'react-bootstrap'
 
 function formatDate(value: string): string {
     const date = new Date(value)
@@ -22,7 +24,14 @@ function EvaluateProgram() {
     const [program, setProgram] = useState<Program | null>(null)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
+
+    const [showConfirmModal, setShowConfirmModal] = useState(false)
+    const [pendingStatus, setPendingStatus] = useState<'APPROVED' | 'REJECTED' | null>(null)
+    const [toast, setToast] = useState<ToastData>({ show: false, message: '', type: 'success' })
+
     const [submitting, setSubmitting] = useState(false)
+    const [feedback, setFeedback] = useState('')
+    const [feedbacks, setFeedbacks] = useState<any[]>([])
 
     useEffect(() => {
         let cancelled = false
@@ -32,6 +41,11 @@ function EvaluateProgram() {
                 setError(null)
                 const data = await getProgramById(Number(programId))
                 if (!cancelled) setProgram(data)
+                
+                const fbData = await getProgramFeedbacks(Number(programId))
+                if (!cancelled) {
+                    setFeedbacks(fbData.filter((fb: any) => fb.message && fb.message.trim().length > 0))
+                }
             } catch (error) {
                 if (!cancelled) {
                     setError(getErrorMessage(error, 'No se pudo cargar el programa.'))
@@ -50,18 +64,43 @@ function EvaluateProgram() {
     const handleStatusChange = async (status: 'APPROVED' | 'REJECTED') => {
         if (!program) return
 
-        const action = status === 'APPROVED' ? 'aprobar' : 'rechazar'
-        if (!window.confirm(`¿Estás seguro que querés ${action} este programa?`)) return
+        if (status === 'REJECTED' && !feedback.trim()) {
+            setError('Escribí una observación para que el estudiante sepa qué corregir antes de rechazar.')
+            return
+        }
+
+        setPendingStatus(status)
+        setShowConfirmModal(true)
+    }
+
+    const confirmStatusChange = async () => {
+        if (!program || !pendingStatus) return
+        
+        const action = pendingStatus === 'APPROVED' ? 'aprobar' : 'rechazar'
 
         try {
             setSubmitting(true)
             setError(null)
-            const updated = await updateProgramStatus(program.id, status)
+            const updated = await updateProgramStatus(
+                program.id, 
+                pendingStatus, 
+                pendingStatus === 'REJECTED' ? feedback : undefined
+            )
             setPrograms((prev) => prev.map((item) => (item.id === updated.id ? updated : item)))
-            alert(status === 'APPROVED' ? 'Programa aprobado' : 'Programa rechazado')
-            navigate(-1)
+            
+            setShowConfirmModal(false)
+            setToast({ 
+                show: true, 
+                message: pendingStatus === 'APPROVED' ? 'Programa aprobado correctamente' : 'Programa rechazado correctamente', 
+                type: 'success' 
+            })
+            
+            // Delay para que el usuario vea el toast
+            setTimeout(() => navigate(-1), 1000)
+            
         } catch (error) {
             setError(getErrorMessage(error, `No se pudo ${action} el programa.`))
+            setShowConfirmModal(false)
         } finally {
             setSubmitting(false)
         }
@@ -140,6 +179,41 @@ function EvaluateProgram() {
                     </div>
                 </div>
 
+                {feedbacks.length > 0 && (
+                    <div className="evaluate-feedback mb-4">
+                        <h3 className="evaluate-subtitle">Historial de observaciones</h3>
+                        <div style={{ backgroundColor: '#fff3cd', padding: '15px', borderRadius: '8px', borderLeft: '4px solid #ffc107',marginTop: '10px'}}>
+                            {feedbacks.map(fb => (
+                                <div key={fb.id} className="mb-3 pb-3" style={{ borderBottom: '1px solid #ffe69c' }}>
+                                    <div className="d-flex justify-content-between align-items-center mb-1">
+                                        <strong style={{ color: '#664d03', textTransform: 'capitalize' }}>
+                                            {fb.authorRole === 'estudiante' ? 'Estudiante' : 'Docente'}
+                                        </strong>
+                                        <small className="text-muted" style={{ fontSize: '12px' }}>
+                                            {formatDate(fb.createdAt)}
+                                        </small>
+                                    </div>
+                                    <p className="mb-0" style={{ color: '#664d03' }}>{fb.message}</p>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                )}
+
+                {isPending && (
+                    <div className="evaluate-feedback mb-4">
+                        <h3 className="evaluate-subtitle">Observación para el estudiante (Obligatorio si rechazás)</h3>
+                        <textarea
+                            className="form-control"
+                            rows={3}
+                            placeholder="Escribí una corrección o indicación para el estudiante..."
+                            value={feedback}
+                            onChange={(e) => setFeedback(e.target.value)}
+                            disabled={submitting}
+                        />
+                    </div>
+                )}
+
                 {isPending ? (
                     <div className="evaluate-actions">
                         <button
@@ -163,8 +237,38 @@ function EvaluateProgram() {
                     </Alert>
                 )}
             </div>
+
+            <Modal show={showConfirmModal} onHide={() => setShowConfirmModal(false)} centered>
+                <Modal.Header closeButton>
+                    <Modal.Title>
+                        {pendingStatus === 'APPROVED' ? 'Aprobar programa' : 'Rechazar programa'}
+                    </Modal.Title>
+                </Modal.Header>
+                <Modal.Body>
+                    ¿Estás seguro que querés {pendingStatus === 'APPROVED' ? 'aprobar' : 'rechazar'} este programa?
+                    {pendingStatus === 'REJECTED' && (
+                        <div className="mt-2 p-2 bg-light rounded border">
+                            <strong>Observación:</strong> "{feedback}"
+                        </div>
+                    )}
+                </Modal.Body>
+                <Modal.Footer>
+                    <button className="btn btn-secondary" onClick={() => setShowConfirmModal(false)} disabled={submitting}>
+                        Cancelar
+                    </button>
+                    <button 
+                        className={`btn ${pendingStatus === 'APPROVED' ? 'btn-success' : 'btn-danger'}`} 
+                        onClick={confirmStatusChange}
+                        disabled={submitting}
+                    >
+                        {submitting ? 'Procesando...' : (pendingStatus === 'APPROVED' ? 'Sí, aprobar' : 'Sí, rechazar')}
+                    </button>
+                </Modal.Footer>
+            </Modal>
+
+            <ToastNotification data={toast} onClose={() => setToast({ ...toast, show: false })} />
         </section>
     )
 }
 
-export default EvaluateProgram
+export default EvaluateProgram;

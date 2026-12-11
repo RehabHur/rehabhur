@@ -8,7 +8,7 @@ import Form from 'react-bootstrap/Form'
 import Row from 'react-bootstrap/Row'
 
 import type { AuthUser } from '../../types/auth'
-import type { Difficulty, Program, ProgramExercise, ProgramInput } from '../../types/program'
+import type { Difficulty, Program, ProgramExerciseInput, ProgramInput } from '../../types/program'
 import { useAuth } from '../../context/useAuth'
 import { useExercises } from '../../context/useExercises'
 import { usePrograms } from '../../context/usePrograms'
@@ -27,8 +27,7 @@ type ProgramFormState = {
     name: string
     difficulty: Difficulty | ''
     date: string
-    exercises: ProgramExercise[]
-    assignedPatients: Program['assignedPatients']
+    exercises: ProgramExerciseInput[]
 }
 
 function createEmptyProgram(): ProgramFormState {
@@ -38,7 +37,6 @@ function createEmptyProgram(): ProgramFormState {
         difficulty: '',
         date: getTodayIso(),
         exercises: [],
-        assignedPatients: [],
     }
 }
 
@@ -57,7 +55,22 @@ function ProgramForm({ isEditing, existingProgram }: ProgramFormProps) {
     const { addProgram, updateProgram } = usePrograms()
     const { exercises, loading: exercisesLoading, error: exercisesError } = useExercises()
 
-    const [program, setProgram] = useState<ProgramFormState>(existingProgram ?? createEmptyProgram())
+    // Adaptamos el existingProgram al formato que espera el form
+    const [program, setProgram] = useState<ProgramFormState>(() => {
+        if (existingProgram) {
+            return {
+                ...existingProgram,
+                difficulty: existingProgram.difficulty || '',
+                exercises: existingProgram.exercises.map(e => ({
+                    exerciseId: e.id,
+                    series: e.series,
+                    repetitions: e.repetitions
+                }))
+            }
+        }
+        return createEmptyProgram()
+    })
+
     const [formValidated, setFormValidated] = useState(false)
     const [submitError, setSubmitError] = useState<string | null>(null)
 
@@ -67,7 +80,7 @@ function ProgramForm({ isEditing, existingProgram }: ProgramFormProps) {
     const [exerciseError, setExerciseError] = useState<string | null>(null)
 
     const availableExercises = exercises.filter(
-        (exercise) => !program.exercises.some((item) => item.id === exercise.id)
+        (exercise) => !program.exercises.some((item) => item.exerciseId === exercise.id)
     )
     const showExercisesError = formValidated && program.exercises.length === 0
 
@@ -89,9 +102,8 @@ function ProgramForm({ isEditing, existingProgram }: ProgramFormProps) {
             return
         }
 
-        const newItem: ProgramExercise = {
-            id: exercise.id,
-            name: exercise.name,
+        const newItem: ProgramExerciseInput = {
+            exerciseId: exercise.id,
             series: seriesNumber,
             repetitions: repetitionsNumber,
         }
@@ -104,7 +116,7 @@ function ProgramForm({ isEditing, existingProgram }: ProgramFormProps) {
     const handleRemoveExercise = (exerciseId: number) => {
         setProgram((prev) => ({
             ...prev,
-            exercises: prev.exercises.filter((item) => item.id !== exerciseId),
+            exercises: prev.exercises.filter((item) => item.exerciseId !== exerciseId),
         }))
     }
 
@@ -129,19 +141,30 @@ function ProgramForm({ isEditing, existingProgram }: ProgramFormProps) {
             name: program.name.trim(),
             difficulty: program.difficulty,
             date: program.date,
+            exercises: program.exercises
         }
 
         try {
             setSubmitError(null)
 
             if (isEditing && existingProgram) {
+                const mappedExercises = program.exercises.map(e => {
+                    const original = exercises.find(ex => ex.id === e.exerciseId)
+                    return {
+                        id: e.exerciseId,
+                        name: original?.name || 'Ejercicio',
+                        series: e.series,
+                        repetitions: e.repetitions
+                    }
+                })
+                
                 await updateProgram({
                     ...existingProgram,
                     ...input,
-                    exercises: program.exercises,
+                    exercises: mappedExercises,
                 })
             } else {
-                await addProgram(input, program.exercises)
+                await addProgram(input)
             }
 
             setFormValidated(false)
@@ -305,17 +328,18 @@ function ProgramForm({ isEditing, existingProgram }: ProgramFormProps) {
                             ) : (
                                 <ul className="program-item-list">
                                     {program.exercises.map((item) => {
-                                        const libraryExercise = exercises.find((e) => e.id === item.id)
+                                        const libraryExercise = exercises.find((e) => e.id === item.exerciseId)
                                         const thumbnail = libraryExercise ? getThumbnailUrl(libraryExercise.linkVideo) : ''
+                                        const exerciseName = libraryExercise?.name || 'Ejercicio'
 
                                         return (
-                                            <li key={item.id} className="program-item">
+                                            <li key={item.exerciseId} className="program-item">
                                                 <div className="library-thumb">
                                                     {thumbnail && <img src={thumbnail} alt="" loading="lazy" />}
                                                     <span className="library-thumb-play"><Icon name="play-fill" /></span>
                                                 </div>
                                                 <div className="program-item-info">
-                                                    <p className="program-item-name">{item.name}</p>
+                                                    <p className="program-item-name">{exerciseName}</p>
                                                     <p className="program-item-meta">
                                                         <span className="program-item-dose">
                                                             {item.series} series · {item.repetitions} repeticiones
@@ -336,7 +360,7 @@ function ProgramForm({ isEditing, existingProgram }: ProgramFormProps) {
                                                     <button
                                                         type="button"
                                                         className="library-btn library-btn-delete"
-                                                        onClick={() => handleRemoveExercise(item.id)}
+                                                        onClick={() => handleRemoveExercise(item.exerciseId)}
                                                     >
                                                         Quitar
                                                     </button>
