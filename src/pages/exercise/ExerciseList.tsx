@@ -8,6 +8,8 @@ import { getErrorMessage } from '../../services/http'
 import { getEmbedUrl, getThumbnailUrl } from '../../utils/youtube'
 import { Icon } from '../../components/Icon'
 import './ExerciseList.css'
+import { ToastNotification, type ToastData } from '../../components/ToastNotification'
+import { Modal } from 'react-bootstrap'
 
 const ITEMS_PER_PAGE = 8
 
@@ -20,6 +22,10 @@ function ExerciseList() {
     const [search, setSearch] = useState('')
     const [currentPage, setCurrentPage] = useState(1)
     const [actionError, setActionError] = useState<string | null>(null)
+
+    const [showDeleteModal, setShowDeleteModal] = useState(false)
+    const [exerciseToDelete, setExerciseToDelete] = useState<number | null>(null)
+    const [toast, setToast] = useState<ToastData>({ show: false, message: '', type: 'success' })
 
     const filteredExercises = exercises.filter((e) => {
         const text = search.toLowerCase()
@@ -41,15 +47,24 @@ function ExerciseList() {
         setCurrentPage(1)
     }
 
-    const handleDelete = async (id: number, event: React.MouseEvent) => {
+    const handleDeleteClick = (id: number, event: React.MouseEvent) => {
         event.stopPropagation()
-        if (!window.confirm('¿Seguro que querés eliminar este ejercicio?')) return
+        setExerciseToDelete(id)
+        setShowDeleteModal(true)
+    }
+
+    const confirmDelete = async () => {
+        if (!exerciseToDelete) return
         try {
             setActionError(null)
-            await removeExercise(id)
-            if (selected?.id === id) setSelected(null)
+            await removeExercise(exerciseToDelete)
+            if (selected?.id === exerciseToDelete) setSelected(null)
+            setShowDeleteModal(false)
+            setToast({ show: true, message: 'Ejercicio eliminado correctamente', type: 'success' })
         } catch (error) {
             setActionError(getErrorMessage(error, 'No se pudo eliminar el ejercicio.'))
+            setShowDeleteModal(false)
+            setToast({ show: true, message: 'Error al eliminar el ejercicio', type: 'danger' })
         }
     }
 
@@ -109,7 +124,7 @@ function ExerciseList() {
                                 {user?.role === 'admin' && (
                                     <div className="library-item-actions">
                                         <button type="button" className="library-btn library-btn-edit" onClick={(e) => handleEdit(exercise.id, e)}>Editar</button>
-                                        <button type="button" className="library-btn library-btn-delete" onClick={(e) => handleDelete(exercise.id, e)}>Eliminar</button>
+                                        <button type="button" className="library-btn library-btn-delete" onClick={(e) => handleDeleteClick(exercise.id, e)}>Eliminar</button>
                                     </div>
                                 )}
                             </li>
@@ -146,6 +161,19 @@ function ExerciseList() {
                     )}
                 </div>
             </div>
+
+            <Modal show={showDeleteModal} onHide={() => setShowDeleteModal(false)} centered>
+                <Modal.Header closeButton>
+                    <Modal.Title>Eliminar ejercicio</Modal.Title>
+                </Modal.Header>
+                <Modal.Body>¿Seguro que querés eliminar este ejercicio? Esta acción no se puede deshacer.</Modal.Body>
+                <Modal.Footer>
+                    <button className="btn btn-secondary" onClick={() => setShowDeleteModal(false)}>Cancelar</button>
+                    <button className="btn btn-danger" onClick={confirmDelete}>Sí, eliminar</button>
+                </Modal.Footer>
+            </Modal>
+
+            <ToastNotification data={toast} onClose={() => setToast({ ...toast, show: false })} />
         </section>
     )
 }

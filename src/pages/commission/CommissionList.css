@@ -55,4 +55,17 @@
     .commission-students-grid {
         grid-template-columns: 1fr;
     }
+
+    .commission-info-container {
+        flex-direction: column;
+        align-items: flex-start !important;
+        gap: 12px;
+    }
+
+    .commission-actions {
+        width: 100%;
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+    }
 }

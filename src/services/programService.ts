@@ -23,20 +23,9 @@ const toExercisePayload = (exercises: ProgramExercise[] | ProgramExerciseInput[]
 const mapProgram = (data: any): Program => {
     return {
         ...data,
-        createdBy: data.createdBy 
-            ? `${data.createdBy.firstName || data.createdBy.name || ''} ${data.createdBy.lastName || data.createdBy.last_name || ''}`.trim() 
-            : 'Estudiante',
-        assignedPatients: data.assignments ? data.assignments.map((a: any) => ({
-            patientId: a.patient.id,
-            patientName: `${a.patient.name} ${a.patient.last_name}`,
-            dni: a.patient.dni
-        })) : [],
-        exercises: data.exercises ? data.exercises.map((e: any) => ({
-            id: e.exerciseId,
-            name: e.exercise?.name || 'Ejercicio',
-            series: e.series,
-            repetitions: e.repetitions
-        })) : [],
+        createdBy: data.createdBy || 'Estudiante',
+        assignedPatients: data.assignedPatients || [],
+        exercises: data.exercises || [],
         academicFeedbacks: data.academicFeedbacks || [] 
     };
 }
@@ -52,6 +41,12 @@ export async function getProgramById(id: number): Promise<Program> {
     return mapProgram(data)
 }
 
+export async function getProgramFeedbacks(programId: number): Promise<any[]> {
+    const response = await apiFetch(`${BASE_URL}/programs/${programId}/feedback`)
+    const data = await readJson<{ data: any[] }>(response, 'No se pudo obtener la observación')
+    return data.data
+}
+
 export async function assignPatientToProgram(programId: number, patientId: number): Promise<Program> {
     const response = await apiFetch(`${BASE_URL}/programs/${programId}/assign`, {
         method: 'POST',
@@ -64,8 +59,10 @@ export async function assignPatientToProgram(programId: number, patientId: numbe
 }
 
 export async function removePatientFromProgram(programId: number, patientId: number): Promise<Program> {
-    const response = await apiFetch(`${BASE_URL}/programs/${programId}/assign/${patientId}`, {
+    const response = await apiFetch(`${BASE_URL}/programs/${programId}/unassignPatient`, {
         method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ patientId }),
     })
     
     const data = await readJson<any>(response, 'No se pudo desasignar al paciente')
@@ -139,10 +136,4 @@ export async function updateProgramStatus(programId: number, status: ProgramStat
     })
     const data = await readJson<any>(response, 'No se pudo actualizar el estado del programa')
     return mapProgram(data)
-}
-
-export async function getProgramFeedbacks(programId: number): Promise<any[]> {
-    const response = await apiFetch(`${BASE_URL}/programs/${programId}/feedback`)
-    const data = await readJson<{ data: any[] }>(response, 'No se pudieron obtener los comentarios')
-    return data.data
 }

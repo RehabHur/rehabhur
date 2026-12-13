@@ -30,3 +30,13 @@ h1, h2 {
 p {
   margin: 0;
 }
+
+.form-check-input:checked {
+    background-color: #12998f !important;
+    border-color: #12998f !important;
+}
+
+.form-check-input:focus {
+    border-color: #12998f !important;
+    box-shadow: 0 0 0 0.25rem rgba(18, 153, 143, 0.25) !important;
+}

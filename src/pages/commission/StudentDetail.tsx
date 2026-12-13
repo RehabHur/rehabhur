@@ -5,14 +5,14 @@ import {
     assignPatientsToStudent,
     getStudentById,
     removePatientsFromStudent,
-    type StudentProfile,
 } from '../../services/studentService'
-import { getPatients, type PatientProfile } from '../../services/patientService'
+import type { StudentProfile, PatientProfile } from '../../types/person'
 import { getErrorMessage } from '../../services/http'
 import './StudentDetail.css'
+import { getPatients } from '../../services/patientService'
 
 function StudentDetail() {
-    const { commissionId, studentId } = useParams<{ commissionId: string, studentId: string }>()
+    const { studentId } = useParams<{ studentId: string }>()
     const navigate = useNavigate()
 
     const [student, setStudent] = useState<StudentProfile | null>(null)
