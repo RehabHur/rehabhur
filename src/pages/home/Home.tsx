@@ -1,4 +1,3 @@
-
 import './Home.css'
 import { useAuth } from '../../context/useAuth'
 import { useExercises } from '../../context/useExercises'
@@ -7,6 +6,7 @@ import { usePrograms } from '../../context/usePrograms'
 import { Link } from 'react-router-dom'
 import logoUnahur from '../../assets/logo-unahur.png'
 import { Icon } from '../../components/Icon'
+import PatientHome from '../patient/PatientHome'
 
 function Home() {
     const { user } = useAuth()
@@ -14,7 +14,11 @@ function Home() {
     const { persons, loading: personsLoading, error: personsError } = usePersons()
     const { programs, loading: programsLoading, error: programsError } = usePrograms()
 
+
+    if (user?.role === 'paciente') return <PatientHome />
+
     const isAdmin = user?.role === 'admin'
+
     const displayedExercises = exercises.slice(0, 2)
     const displayedPersons = isAdmin ? persons.slice(0, 2) : []
     const totalPacientes = persons.filter(p => p.role === 'paciente').length
@@ -131,28 +135,28 @@ function Home() {
                         </div>
                         <div className="activity-list">
                             {displayedPersons.map((person) => (
-                                    <div className="activity-item" key={`person-${person.id}`}>
-                                        <span className="activity-dot bg-primary"></span>
-                                            <div>
-                                                <p className="activity-title">Persona registrada</p>
-                                                <p className="activity-desc">Se registró a {person.firstName} {person.lastName} como {person.role}</p>
-                                            </div>
+                                <div className="activity-item" key={`person-${person.id}`}>
+                                    <span className="activity-dot bg-primary"></span>
+                                    <div>
+                                        <p className="activity-title">Persona registrada</p>
+                                        <p className="activity-desc">Se registró a {person.firstName} {person.lastName} como {person.role}</p>
                                     </div>
-                                ))}
+                                </div>
+                            ))}
 
                             {displayedExercises.map((exercise) => (
-                                    <div className="activity-item" key={`exercise-${exercise.id}`}>
-                                        <span className="activity-dot bg-primary"></span>
-                                            <div>
-                                                <p className="activity-title">Ejercicio disponible</p>
-                                                <p className="activity-desc">"{exercise.name}" está en la biblioteca</p>
-                                            </div>
+                                <div className="activity-item" key={`exercise-${exercise.id}`}>
+                                    <span className="activity-dot bg-primary"></span>
+                                    <div>
+                                        <p className="activity-title">Ejercicio disponible</p>
+                                        <p className="activity-desc">"{exercise.name}" está en la biblioteca</p>
                                     </div>
-                                ))}
-                                
+                                </div>
+                            ))}
+
                             {displayedPersons.length === 0 && displayedExercises.length === 0 && (
-                                    <p className="text-muted small text-center py-3">No hay registros para mostrar.</p>
-                                )}
+                                <p className="text-muted small text-center py-3">No hay registros para mostrar.</p>
+                            )}
                         </div>
                     </div>
                 </div>

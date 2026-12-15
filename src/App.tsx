@@ -13,6 +13,9 @@ import CreateProgram from './pages/program/CreateProgram'
 import CommissionList from './pages/commission/CommisionList'
 import StudentDetail from './pages/commission/StudentDetail'
 import EvaluateProgram from './pages/commission/EvaluateProgram'
+import PatientProgramList from './pages/patient/PatientProgramList'
+import PatientProgramDetail from './pages/patient/PatientProgramDetail'
+import PatientSession from './pages/patient/PatientSession'
 import RequireRole from './components/RequireRole'
 
 function App() {
@@ -51,6 +54,11 @@ function App() {
                 <Route element={<RequireRole roles={['estudiante']} />}>
                     <Route path="/programs/:id/assign" element={<ProgramAssignments />} />
                 </Route>
+
+
+                <Route path="/patient-programs" element={<PatientProgramList />} />
+                <Route path="/patient-programs/:id" element={<PatientProgramDetail />} />
+                <Route path="/patient-programs/:id/session" element={<PatientSession />} />
 
 
                 <Route path="*" element={<NotFound />} />

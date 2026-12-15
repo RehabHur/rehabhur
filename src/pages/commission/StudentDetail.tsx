@@ -120,11 +120,13 @@ function StudentDetail() {
                             <option value="">Seleccioná un paciente</option>
                             {patients
                                 .filter((patient) => !student.patients?.some((assigned) => assigned.id === patient.id))
+                                .filter((patient) => patient.commissionId === student.commissionId)
                                 .map((patient) => (
                                     <option key={patient.id} value={patient.id}>
                                         {patient.name} {patient.last_name} · DNI {patient.dni}
                                     </option>
-                                ))}
+                                ))
+                            }
                         </select>
                         <button
                             type="button"
