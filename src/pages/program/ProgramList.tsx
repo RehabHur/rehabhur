@@ -12,6 +12,7 @@ import './ProgramList.css'
 import { ToastNotification, type ToastData } from '../../components/ToastNotification'
 import { Modal } from 'react-bootstrap'
 import { ReplyModal } from '../../components/ReplyModal'
+import ProgramComments from '../../components/ProgramComments'
 
 const ITEMS_PER_PAGE = 6
 
@@ -50,6 +51,7 @@ function ProgramList() {
     const [showReplyModal, setShowReplyModal] = useState(false)
     const [programToReply, setProgramToReply] = useState<number | null>(null)
     const [toast, setToast] = useState<ToastData>({ show: false, message: '', type: 'success' })
+    const [programToComment, setProgramToComment] = useState<Program | null>(null)
 
     const [activeTab, setActiveTab] = useState<ProgramStatus>(() => {
         const tabFromUrl = searchParams.get('status')
@@ -281,6 +283,10 @@ function ProgramList() {
                                     {canDelete(program)&& (
                                         <button type="button" className="library-btn library-btn-delete" onClick={() => handleDeleteClick(program.id)}>Eliminar</button>
                                     )}
+
+                                    {program.status === 'APPROVED' && (
+                                        <button type="button" className="library-btn library-btn-edit" onClick={() => setProgramToComment(program)}>Ver comentarios</button>
+                                    )}
                                 </div>
                             </div>
                         </div>
@@ -315,6 +321,22 @@ function ProgramList() {
                 onHide={() => setShowReplyModal(false)} 
                 onSubmit={handleReplySubmit} 
             />
+
+            <Modal show={programToComment !== null} onHide={() => setProgramToComment(null)} centered size="lg">
+                <Modal.Header closeButton>
+                    <Modal.Title>{programToComment?.name}</Modal.Title>
+                </Modal.Header>
+                <Modal.Body>
+                    {programToComment && (
+                        <ProgramComments
+                            programId={programToComment.id}
+                            title="Comentarios del paciente"
+                            placeholder="Respondele al paciente..."
+                            canComment={user?.role === 'estudiante'}
+                        />
+                    )}
+                </Modal.Body>
+            </Modal>
 
             <ToastNotification data={toast} onClose={() => setToast({ ...toast, show: false })} />
         </section>

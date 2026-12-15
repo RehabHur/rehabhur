@@ -1,0 +1,41 @@
+.program-comments {
+    background-color: #ffffff;
+    border: 1px solid #e6eeee;
+    border-radius: 12px;
+    padding: 20px;
+    margin-top: 24px;
+}
+
+.program-comments-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: #142238;
+    margin: 0 0 14px;
+}
+
+.program-comments-message {
+    white-space: pre-line;
+}
+
+.program-comments-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.program-comments-form .form-control {
+    border-color: #d8e2e4;
+    border-radius: 8px;
+    font-size: 14px;
+    min-height: 100px;
+    resize: vertical;
+}
+
+.program-comments-form .form-control:focus {
+    border-color: #159b86;
+    box-shadow: 0 0 0 0.2rem rgba(21, 155, 134, 0.13);
+}
+
+.program-comments-form .btn {
+    align-self: flex-end;
+}

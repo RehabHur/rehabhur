@@ -1,4 +1,3 @@
-
 import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { useAuth } from '../../context/useAuth'
@@ -17,6 +16,7 @@ const ROLE_LABELS: Record<Role, string> = {
 function Sidebar() {
     const { user, logout } = useAuth()
     const [logoutError, setLogoutError] = useState<string | null>(null)
+    const isPatient = user?.role === 'paciente'
 
     const handleLogout = async () => {
         try {
@@ -41,15 +41,17 @@ function Sidebar() {
                         Inicio
                     </NavLink>
 
-                    <NavLink
-                        to="/exercises"
-                        className={({ isActive }) =>
-                            'sidebar-item' + (isActive ? ' sidebar-item-active' : '')
-                        }
-                    >
-                        <Icon name="journal-medical" />
-                        Ejercicios
-                    </NavLink>
+                    {!isPatient && (
+                        <NavLink
+                            to="/exercises"
+                            className={({ isActive }) =>
+                                'sidebar-item' + (isActive ? ' sidebar-item-active' : '')
+                            }
+                        >
+                            <Icon name="journal-medical" />
+                            Ejercicios
+                        </NavLink>
+                    )}
 
                     {(user?.role === 'admin' || user?.role === 'docente') && (
                         <NavLink
@@ -64,7 +66,7 @@ function Sidebar() {
                     )}
 
                     <NavLink
-                        to="/programs"
+                        to={isPatient ? '/patient-programs' : '/programs'}
                         className={({ isActive }) =>
                             'sidebar-item' + (isActive ? ' sidebar-item-active' : '')
                         }
