@@ -6,11 +6,14 @@ import Alert from 'react-bootstrap/Alert'
 import { createCommission, getCommissions, updateCommission, deleteCommission } from '../../services/commissionService'
 import { getStudents } from '../../services/studentService'
 import type { StudentProfile } from '../../types/person'
-import { getErrorMessage } from '../../services/http'
+import { apiFetch, getErrorMessage, readJson } from '../../services/http'
 import type { Commission } from '../../types/commision'
 import { ToastNotification, type ToastData } from '../../components/ToastNotification'
 import { Modal } from 'react-bootstrap'
 import './CommissionList.css'
+import { useAuth } from '../../context/useAuth'
+import { BASE_URL } from '../../api'
+import { getTeachers } from '../../services/teacherService'
 
 type StudentsGridProps = {
     students: StudentProfile[]
@@ -47,8 +50,23 @@ function StudentsGrid({ students, commissionId, onSelect }: StudentsGridProps) {
     )
 }
 
+async function fetchTeacherCommissionObjects(email: string): Promise<Commission[]> {
+    const teachers = await getTeachers()
+    const teacher = teachers.find(t => t.email === email)
+    
+    if (!teacher) return []
+
+    const url = `${BASE_URL}/teachers/${teacher.id}`
+    const response = await apiFetch(url)
+    const data = await readJson<any>(response, 'No se pudo cargar el docente')
+    
+    return data?.commissions || []
+}
+
 function CommissionList() {
     const navigate = useNavigate()
+    const { user } = useAuth()
+    const isAdmin = user?.role === 'admin' 
 
     const [commissions, setCommissions] = useState<Commission[]>([])
     const [students, setStudents] = useState<StudentProfile[]>([])
@@ -74,8 +92,14 @@ function CommissionList() {
 
         async function load() {
             try {
+                const commissionFetchers: Record<string, () => Promise<Commission[]>> = {
+                    docente: () => fetchTeacherCommissionObjects(user?.email ?? ''),
+                }
+
+                const fetchCommissions = commissionFetchers[user?.role ?? ''] || getCommissions
+
                 const [commissionData, studentData] = await Promise.all([
-                    getCommissions(),
+                    fetchCommissions(),
                     getStudents(),
                 ])
                 if (cancelled) return
@@ -96,7 +120,7 @@ function CommissionList() {
         return () => {
             cancelled = true
         }
-    }, [])
+    }, [user])
 
     const unassigned = students.filter((student) => student.commissionId === null)
 
@@ -120,7 +144,7 @@ function CommissionList() {
             setShowForm(false);
             setEditingId(null);
             setNewCommission({ name: '', year: new Date().getFullYear(), turno: 'Mañana', cuatrimestre: 1 });
-            setTimeout(() => window.location.reload(), 1500);  
+            setTimeout(() => window.location.reload(), 500);  
         } catch (error) {
             setToast({ show: true, message: 'Error al guardar la comisión', type: 'danger' });
         }
@@ -149,7 +173,7 @@ function CommissionList() {
             await deleteCommission(commissionToDelete)
             setToast({ show: true, message: 'Comisión eliminada correctamente', type: 'success' })
             setShowDeleteModal(false)
-            setTimeout(() => window.location.reload(), 1500)
+            setTimeout(() => window.location.reload(), 500)
         } catch (error) {
             setToast({ show: true, message: 'Error al eliminar la comisión', type: 'danger' })
             setShowDeleteModal(false)
@@ -165,15 +189,17 @@ function CommissionList() {
                     <h1 className="exercise-title">Mis Comisiones</h1>
                     <p className="home-subtitle">Seleccioná una comisión para ver los estudiantes a cargo.</p>
                 </div>
-                <button className="library-new-btn" onClick={() => {
-                    setShowForm(!showForm)
-                    if (showForm) {
-                        setEditingId(null)
-                        setNewCommission({ name: '', year: new Date().getFullYear(), turno: 'Mañana', cuatrimestre: 1 })
-                    }
-                }}>
-                    {showForm ? 'Cancelar' : '+ Nueva Comisión'}
-                </button>
+                {isAdmin && (
+                    <button className="library-new-btn" onClick={() => {
+                        setShowForm(!showForm)
+                        if (showForm) {
+                            setEditingId(null)
+                            setNewCommission({ name: '', year: new Date().getFullYear(), turno: 'Mañana', cuatrimestre: 1 })
+                        }
+                    }}>
+                        {showForm ? 'Cancelar' : '+ Nueva Comisión'}
+                    </button>
+                )}
             </header>
 
             {error && <Alert variant="danger">{error}</Alert>}
@@ -255,14 +281,16 @@ function CommissionList() {
                                         <span className="badge bg-light text-dark border me-2">{commission.turno}</span>
                                         <span className="badge bg-light text-dark border">{commission.cuatrimestre}° Cuatrimestre</span>
                                     </div>
-                                    <div className="library-item-actions commission-actions">
-                                        <button className="library-btn library-btn-edit" onClick={() => handleEditClick(commission)}>
-                                            Editar
-                                        </button>
-                                        <button className="library-btn library-btn-delete" onClick={() => handleDeleteClick(commission.id)}>
-                                            Eliminar
-                                        </button>
-                                    </div>
+                                    {isAdmin && (
+                                        <div className="library-item-actions commission-actions">
+                                            <button className="library-btn library-btn-edit" onClick={() => handleEditClick(commission)}>
+                                                Editar
+                                            </button>
+                                            <button className="library-btn library-btn-delete" onClick={() => handleDeleteClick(commission.id)}>
+                                                Eliminar
+                                            </button>
+                                        </div>
+                                    )}
                                 </div>
 
                                 <StudentsGrid
