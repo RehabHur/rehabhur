@@ -56,7 +56,7 @@ function Login() {
             <section className="login-panel">
                 <div className="login-brand">
                     <div className="login-logo">RH</div>
-                    <span className="login-brand-name">RehabHur</span>
+                    <span className="login-brand-name">RehabHUR</span>
                 </div>
 
                 <div className="login-content">
@@ -132,7 +132,7 @@ function Login() {
                     </Form>
                 </div>
 
-                <p className="login-footer">© {new Date().getFullYear()} RehabHur · Todos los derechos reservados</p>
+                <p className="login-footer">© {new Date().getFullYear()} RehabHUR · Todos los derechos reservados</p>
             </section>
 
             <aside className="login-visual">

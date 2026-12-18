@@ -32,7 +32,7 @@ function Sidebar() {
             <div>
                 <div className="sidebar-brand">
                     <div className="sidebar-logo">RH</div>
-                    <span className="sidebar-brand-name">RehabHur</span>
+                    <span className="sidebar-brand-name">RehabHUR</span>
                 </div>
 
                 <nav className="sidebar-navigation">
