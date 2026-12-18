@@ -197,6 +197,46 @@
     margin-top: 18px;
 }
 
+.patient-home {
+    max-width: 720px;
+}
+
+.patient-home-card {
+    margin-top: 24px;
+    padding: 48px 32px;
+    text-align: center;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+}
+
+.patient-home-greeting {
+    color: #142238;
+    font-size: 32px;
+    font-weight: 700;
+    margin: 0 0 8px;
+}
+
+.patient-home-wave {
+    display: inline-block;
+    font-size: 28px; /* controla el tamaño del emoji */
+    margin-left: 4px;
+}
+
+.patient-home-phrase {
+    color: #16845e;
+    font-size: 24px;
+    font-weight: 700;
+    font-style: italic;
+    margin: 16px 0 8px;
+}
+
+.patient-home-hint {
+    color: #697985;
+    font-size: 14px;
+    line-height: 1.5;
+    margin: 0;
+}
+
+
 @media (max-width: 768px) {
     .patient-program-card {
         flex-direction: column;
@@ -207,19 +247,25 @@
         width: 100%;
         text-align: center;
     }
-}
 
-.patient-home {
-    max-width: 720px;
-}
+    .patient-home-card {
+        padding: 32px 20px;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+    }
 
-.patient-home-card {
-    margin-top: 24px;
-    padding: 48px 24px;
-}
+    .patient-home-greeting {
+        font-size: 24px;
+    }
 
-.patient-home-greeting {
-    color: #697985;
-    font-size: 16px;
-    margin: 0 0 6px;
+    .patient-home-wave {
+        font-size: 20px;
+    }
+
+    .patient-home-phrase {
+        font-size: 18px;
+    }
+
+    .patient-home-hint {
+        font-size: 13px;
+    }
 }
